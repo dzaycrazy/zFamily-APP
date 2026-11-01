@@ -1,0 +1,24 @@
+{
+  "appId": "org.dzaycrazy.zfamily",
+  "appName": "zFamily",
+  "webDir": "www",
+  "server": {
+    "url": "https://linecess.dzaycrazy.dpdns.org",
+    "androidScheme": "https",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 700,
+      "backgroundColor": "#0f0f12",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    }
+  }
+}
