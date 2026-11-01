@@ -13,19 +13,43 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@v3
 
       - run: npm install --no-audit --no-fund
       - run: npx cap add android
       - run: npx cap sync android
 
-      - name: Thêm quyền mic/cam + app link
+      - name: Thêm quyền vị trí/ảnh/cam/mic + app link
         run: |
-          M=android/app/src/main/AndroidManifest.xml
-          # Thêm quyền
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>' $M
-          # Intent filter
-          sed -i 's#</activity>#  <intent-filter android:autoVerify="true">\n    <action android:name="android.intent.action.VIEW"/>\n    <category android:name="android.intent.category.DEFAULT"/>\n    <category android:name="android.intent.category.BROWSABLE"/>\n    <data android:scheme="https" android:host="linecess.dzaycrazy.dpdns.org"/>\n  </intent-filter>\n    </activity>#' $M
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+
+          perms = """
+              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+              <uses-feature android:name="android.hardware.camera" android:required="false"/>
+              <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+              <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+          """
+          link = """
+                  <intent-filter android:autoVerify="true">
+                      <action android:name="android.intent.action.VIEW"/>
+                      <category android:name="android.intent.category.DEFAULT"/>
+                      <category android:name="android.intent.category.BROWSABLE"/>
+                      <data android:scheme="https" android:host="linecess.dzaycrazy.dpdns.org"/>
+                  </intent-filter>
+              """
+          s = s.replace("<application", perms + "<application", 1)
+          s = s.replace("</activity>", link + "</activity>", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          cat android/app/src/main/AndroidManifest.xml
 
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
 
