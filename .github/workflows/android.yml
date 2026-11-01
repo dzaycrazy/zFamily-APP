@@ -1,0 +1,35 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+
+      - run: npm ci
+      - run: npx cap add android
+      - run: npx cap sync android
+
+      - name: Thêm quyền mic/cam + app link
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          # Thêm quyền
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <uses-permission android:name="android.permission.INTERNET"/>' $M
+          # Intent filter
+          sed -i 's#</application>#  <intent-filter android:autoVerify="true">\n    <action android:name="android.intent.action.VIEW"/>\n    <category android:name="android.intent.category.DEFAULT"/>\n    <category android:name="android.intent.category.BROWSABLE"/>\n    <data android:scheme="https" android:host="linecess.dzaycrazy.dpdns.org"/>\n  </intent-filter>\n</application>#' $M
+
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zfamily-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
