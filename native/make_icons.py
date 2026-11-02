@@ -18,13 +18,25 @@ if len(opaque) > len(pts) // 2:
     r, g, b = [sum(p[k] for p in opaque) // len(opaque) for k in range(3)]
     bg = "#%02x%02x%02x" % (r, g, b)
 else:
+    r, g, b = 15, 15, 18
     bg = "#0f0f12"  # viền ảnh trong suốt -> dùng màu nền app
 print("nền icon:", bg)
 
-# foreground: ảnh nằm ở ~2/3 giữa (vùng nhìn thấy của icon thích ứng)
-s = 684
-fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-fg.paste(im.resize((s, s), Image.LANCZOS), ((1024 - s) // 2, (1024 - s) // 2))
+# cắt viền trong suốt: lấy đúng phần hình (hình vuông quanh phần có nội dung) rồi mới đặt vào icon → icon to, rõ
+bbox = im.split()[3].point(lambda v: 255 if v > 10 else 0).getbbox() or (0, 0, 1024, 1024)
+cx, cy = (bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2
+half = max(bbox[2] - bbox[0], bbox[3] - bbox[1]) // 2 + 1
+art = Image.new("RGBA", (half * 2, half * 2), (0, 0, 0, 0))
+art.paste(im.crop((cx - half, cy - half, cx + half, cy + half)), (0, 0))
+
+def on_canvas(size, frac):
+    """đặt hình (art) vào canvas size×size, cạnh hình = frac × size, nền trong suốt"""
+    c = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    a = int(size * frac)
+    c.paste(art.resize((a, a), Image.LANCZOS), ((size - a) // 2, (size - a) // 2))
+    return c
+
+fg = on_canvas(1024, 0.46)   # icon thích ứng: hình nằm gọn trong vùng an toàn (không bị launcher cắt)
 
 legacy = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 adaptive = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
@@ -44,7 +56,8 @@ for d, size in legacy.items():
     for f in os.listdir(folder):               # xoá bản mặc định (png/webp) tránh trùng tài nguyên
         if f.startswith("ic_launcher"):
             os.remove(os.path.join(folder, f))
-    sq = im.resize((size, size), Image.LANCZOS)
+    sq = Image.new("RGBA", (size, size), (r, g, b, 255))          # icon cũ (Android < 8): nền màu + hình
+    sq.alpha_composite(on_canvas(size, 0.74))
     sq.save(f"{folder}/ic_launcher.png")
     circle(sq).save(f"{folder}/ic_launcher_round.png")
     fg.resize((adaptive[d], adaptive[d]), Image.LANCZOS).save(f"{folder}/ic_launcher_foreground.png")
@@ -64,5 +77,7 @@ open(f"{RES}/values/ic_launcher_background.xml", "w").write(
     '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
     f'    <color name="ic_launcher_background">{bg}</color>\n</resources>\n')
 
-# logo cho trang offline / trang chờ
-im.resize((256, 256), Image.LANCZOS).save("www/icon.png")
+# logo cho trang offline / trang chờ (256×256 PNG)
+logo = Image.new("RGBA", (256, 256), (r, g, b, 255))
+logo.alpha_composite(on_canvas(256, 0.72))
+logo.save("www/icon.png")

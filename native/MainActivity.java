@@ -3,12 +3,14 @@ package org.dzaycrazy.zfamily;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -19,6 +21,9 @@ import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.OnApplyWindowInsetsListener;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -125,6 +130,20 @@ public class MainActivity extends BridgeActivity {
 
         Window w = getWindow();
         w.setStatusBarColor(DEFAULT_STATUS_COLOR);
+
+        // Vẽ tràn mép (edge-to-edge): khi ẩn thanh trạng thái, trang web kéo lên sát đỉnh màn hình — hết dải trắng.
+        // Khi thanh trạng thái / thanh điều hướng / bàn phím đang hiện thì chừa đúng chỗ cho chúng (padding), nên chat không bị bàn phím che.
+        WindowCompat.setDecorFitsSystemWindows(w, false);
+        w.setBackgroundDrawable(new ColorDrawable(DEFAULT_STATUS_COLOR)); // nền cửa sổ = màu thanh trạng thái (không còn trắng)
+        View content = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(content, new OnApplyWindowInsetsListener() {
+            @Override public WindowInsetsCompat onApplyWindowInsets(View v, WindowInsetsCompat insets) {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.navigationBars());
+                Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                return insets;
+            }
+        });
         WindowInsetsControllerCompat c0 = WindowCompat.getInsetsController(w, w.getDecorView());
         if (c0 != null) c0.setAppearanceLightStatusBars(false);
 
@@ -226,12 +245,14 @@ public class MainActivity extends BridgeActivity {
                     try {
                         if (hex == null || hex.trim().isEmpty()) {
                             w.setStatusBarColor(DEFAULT_STATUS_COLOR);
+                            w.setBackgroundDrawable(new ColorDrawable(DEFAULT_STATUS_COLOR));
                             WindowInsetsControllerCompat cd = WindowCompat.getInsetsController(w, w.getDecorView());
                             if (cd != null) cd.setAppearanceLightStatusBars(false);
                             return;
                         }
                         int color = Color.parseColor(hex.trim());
                         w.setStatusBarColor(color);
+                        w.setBackgroundDrawable(new ColorDrawable(color)); // nền cửa sổ theo màu hòa
                         // chữ/biểu tượng thanh trạng thái: nền sáng → icon tối, nền tối → icon sáng
                         double luma = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0;
                         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
