@@ -39,25 +39,7 @@ jobs:
         run: |
           if [ -f assets/icon-only.png ]; then
             pip install -q --break-system-packages pillow || pip install -q pillow
-            python3 - <<'PY'
-          from PIL import Image
-          im = Image.open("assets/icon-only.png").convert("RGBA").resize((1024, 1024), Image.LANCZOS)
-          # nền icon thích ứng = màu trung bình của viền ảnh → ảnh hiện TRỌN VẸN (không bị launcher cắt mép)
-          px = im.load(); pts = []
-          for i in range(0, 1024, 8):
-              for e in (0, 1023):
-                  pts += [px[i, e], px[e, i]]
-          r, g, b = [sum(p[k] for p in pts) // len(pts) for k in range(3)]
-          open("/tmp/icon-bg.txt", "w").write("#%02x%02x%02x" % (r, g, b))
-          fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-          s = 684  # vùng nhìn thấy của icon thích ứng ≈ 2/3 giữa
-          fg.paste(im.resize((s, s), Image.LANCZOS), ((1024 - s) // 2, (1024 - s) // 2))
-          fg.save("assets/icon-foreground.png")
-          im.save("assets/icon-only.png")
-          im.resize((256, 256), Image.LANCZOS).save("www/icon.png")  # logo cho trang offline / trang chờ
-          PY
-            BG=$(cat /tmp/icon-bg.txt); echo "nền icon: $BG"
-            npx --yes @capacitor/assets@3.0.5 generate --android --iconBackgroundColor "$BG" --iconBackgroundColorDark "$BG"
+            python3 native/make_icons.py
           else
             echo "Không có assets/icon-only.png → giữ icon mặc định"
           fi
