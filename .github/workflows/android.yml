@@ -1,12 +1,21 @@
 name: Build Android APK
+
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
 
+permissions:
+  contents: write   # để đính APK vào GitHub Release khi push tag v*
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,29 +23,71 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
 
+      - name: Cache Gradle (build nhanh hơn từ lần 2)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - run: npm install --no-audit --no-fund
       - run: npx cap add android
+
+      - name: Đổi icon app (chỉ cần assets/icon-only.png)
+        run: |
+          if [ -f assets/icon-only.png ]; then
+            pip install -q --break-system-packages pillow || pip install -q pillow
+            python3 - <<'PY'
+          from PIL import Image
+          im = Image.open("assets/icon-only.png").convert("RGBA").resize((1024, 1024), Image.LANCZOS)
+          # nền icon thích ứng = màu trung bình của viền ảnh → ảnh hiện TRỌN VẸN (không bị launcher cắt mép)
+          px = im.load(); pts = []
+          for i in range(0, 1024, 8):
+              for e in (0, 1023):
+                  pts += [px[i, e], px[e, i]]
+          r, g, b = [sum(p[k] for p in pts) // len(pts) for k in range(3)]
+          open("/tmp/icon-bg.txt", "w").write("#%02x%02x%02x" % (r, g, b))
+          fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+          s = 684  # vùng nhìn thấy của icon thích ứng ≈ 2/3 giữa
+          fg.paste(im.resize((s, s), Image.LANCZOS), ((1024 - s) // 2, (1024 - s) // 2))
+          fg.save("assets/icon-foreground.png")
+          im.save("assets/icon-only.png")
+          im.resize((256, 256), Image.LANCZOS).save("www/icon.png")  # logo cho trang offline / trang chờ
+          PY
+            BG=$(cat /tmp/icon-bg.txt); echo "nền icon: $BG"
+            npx --yes @capacitor/assets@3.0.5 generate --android --iconBackgroundColor "$BG" --iconBackgroundColorDark "$BG"
+          else
+            echo "Không có assets/icon-only.png → giữ icon mặc định"
+          fi
+
       - run: npx cap sync android
 
-      - name: Thêm quyền vị trí/ảnh/cam/mic + app link
+      - name: Quyền + app link
         run: |
           python3 - <<'PY'
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p, encoding="utf-8").read()
 
-          perms = """
-              <uses-permission android:name="android.permission.CAMERA"/>
-              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
-              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
-              <uses-feature android:name="android.hardware.camera" android:required="false"/>
-              <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-              <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
-          """
+          perms = [
+              '<uses-permission android:name="android.permission.CAMERA"/>',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO"/>',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>',
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
+              '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
+              '<uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>',
+              '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>',  # tải tệp trên Android 9 trở xuống
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',                                 # thông báo Android 13+
+              '<uses-permission android:name="android.permission.VIBRATE"/>',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>',
+              '<uses-feature android:name="android.hardware.camera" android:required="false"/>',
+              '<uses-feature android:name="android.hardware.microphone" android:required="false"/>',
+              '<uses-feature android:name="android.hardware.location.gps" android:required="false"/>',
+          ]
+          block = "\n    ".join(x for x in perms if x.split('"')[1] not in s)
           link = """
                   <intent-filter android:autoVerify="true">
                       <action android:name="android.intent.action.VIEW"/>
@@ -45,15 +96,49 @@ jobs:
                       <data android:scheme="https" android:host="linecess.dzaycrazy.dpdns.org"/>
                   </intent-filter>
               """
-          s = s.replace("<application", perms + "<application", 1)
+          s = s.replace("<application", block + "\n    <application", 1)
           s = s.replace("</activity>", link + "</activity>", 1)
           open(p, "w", encoding="utf-8").write(s)
           PY
           cat android/app/src/main/AndroidManifest.xml
 
+      - name: Ẩn tai thỏ / thanh trạng thái + tải tệp (ZFNative)
+        run: |
+          d="android/app/src/main/java/org/dzaycrazy/zfamily"
+          mkdir -p "$d"
+          cp native/MainActivity.java "$d/MainActivity.java"
+          grep -n "ZFNative" "$d/MainActivity.java"
+
+      - name: Đặt số phiên bản app (versionName = "version" trong package.json, versionCode = số lần chạy workflow)
+        run: |
+          VN=$(node -p "require('./package.json').version")
+          VC=${{ github.run_number }}
+          f=android/app/build.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"$VN\"/" "$f"
+          grep -nE "versionCode|versionName" "$f"
+          echo "VN=$VN" >> "$GITHUB_ENV"
+
+      - name: Dùng chữ ký CỐ ĐỊNH (cài đè bản cũ được, không báo xung đột chữ ký)
+        run: |
+          mkdir -p ~/.android
+          cp native/debug.keystore ~/.android/debug.keystore
+
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+
+      - name: Đặt tên file APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/zFamily-v${VN}-build${{ github.run_number }}.apk"
+          ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: zfamily-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: zfamily-apk
+          path: dist/*.apk
+
+      - name: Đính APK vào GitHub Release (khi push tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true
