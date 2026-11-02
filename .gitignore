@@ -3,5 +3,6 @@ android/
 ios/
 dist/
 *.keystore
+!native/debug.keystore
 .env
 .DS_Store
