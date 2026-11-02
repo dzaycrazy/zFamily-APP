@@ -7,12 +7,15 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.widget.Toast;
 
@@ -30,14 +33,100 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
 
     private boolean wantHidden = false;     // web đang yêu cầu ẩn thanh trạng thái
-    private int defaultStatusColor = 0;     // màu mặc định của theme, để trả về khi web gửi ""
+    private static final int DEFAULT_STATUS_COLOR = Color.parseColor("#0f0f12"); // màu nền app (hết dải xám)
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable injector = new Runnable() {
+        @Override public void run() {
+            try {
+                final WebView wv = getBridge().getWebView();
+                // Cầu nối ZFNative chỉ có trong trang nếu được gắn TRƯỚC khi trang tải. Nếu trang https đã tải xong mà thiếu → tải lại 1 lần cho nó nhận cầu nối.
+                wv.evaluateJavascript("(function(){return typeof window.ZFNative+'|'+location.protocol;})()", new ValueCallback<String>() {
+                    @Override public void onReceiveValue(String v) {
+                        if (v == null || !v.contains("https:") || !v.contains("undefined")) return;
+                        if (!reloadedOnce) {
+                            reloadedOnce = true;
+                            wv.reload();
+                        } else if (!warnedMissing) {
+                            warnedMissing = true;
+                            Toast.makeText(MainActivity.this, "ZFNative vẫn không có trong trang (đã tải lại 1 lần)", Toast.LENGTH_LONG).show(); // tạm để dò lỗi
+                        }
+                    }
+                });
+                wv.evaluateJavascript(SHIM, null);
+            } catch (Exception ignored) { }
+            handler.postDelayed(this, 1200);
+        }
+    };
+    private boolean reloadedOnce = false, warnedMissing = false;
+
+    // JS chèn vào trang web (chạy lặp, có cờ chống chèn trùng): bắt requestFullscreen + theme-color → gọi ZFNative
+    private static final String SHIM =
+        "(function(){" +
+        "if(window.__zfShim)return;" +
+        "var N=window.ZFNative;if(!N)return;" +
+        "window.__zfShim=1;" +
+        "var R=document.documentElement,fs=false;" +
+        "function isRoot(e){return e===R||e===document.body;}" +
+        "function setFs(on){" +
+        "  fs=on;" +
+        "  try{N.setFullscreen(on);}catch(e){}" +
+        "  try{document.dispatchEvent(new Event('fullscreenchange'));}catch(e){}" +
+        "}" +
+        "var oReq=Element.prototype.requestFullscreen||Element.prototype.webkitRequestFullscreen;" +
+        "function req(){" +
+        "  if(isRoot(this)){setFs(true);return Promise.resolve();}" +
+        "  return oReq?oReq.apply(this,arguments):Promise.reject(new Error('no fullscreen'));" +
+        "}" +
+        "Element.prototype.requestFullscreen=req;" +
+        "Element.prototype.webkitRequestFullscreen=req;" +
+        "var oExit=document.exitFullscreen||document.webkitExitFullscreen;" +
+        "function ex(){" +
+        "  if(fs){setFs(false);return Promise.resolve();}" +
+        "  return oExit?oExit.apply(document,arguments):Promise.resolve();" +
+        "}" +
+        "document.exitFullscreen=ex;document.webkitExitFullscreen=ex;" +
+        "var oFE=Object.getOwnPropertyDescriptor(Document.prototype,'fullscreenElement');" +
+        "function def(k,g){try{Object.defineProperty(document,k,{get:g,configurable:true});}catch(e){}}" +
+        "def('fullscreenElement',function(){return fs?R:(oFE&&oFE.get?oFE.get.call(document):null);});" +
+        "def('webkitFullscreenElement',function(){return document.fullscreenElement;});" +
+        "def('fullscreenEnabled',function(){return true;});" +
+        "def('webkitFullscreenEnabled',function(){return true;});" +
+        "function hex(c){" +
+        "  if(!c)return '';" +
+        "  var d=document.createElement('div');d.style.color=c;R.appendChild(d);" +
+        "  var v=getComputedStyle(d).color;R.removeChild(d);" +
+        "  var m=String(v).replace(/[^0-9,.]/g,'').split(',');" +
+        "  if(m.length<3)return '';" +
+        "  var o='#';" +
+        "  for(var i=0;i<3;i++){o+=('0'+Math.round(+m[i]).toString(16)).slice(-2);}" +
+        "  return o;" +
+        "}" +
+        "function pick(){" +
+        "  var ms=document.querySelectorAll('meta[name=theme-color]');" +
+        "  for(var i=0;i<ms.length;i++){" +
+        "    var md=ms[i].getAttribute('media');" +
+        "    if(!md||(window.matchMedia&&window.matchMedia(md).matches))return ms[i].getAttribute('content')||'';" +
+        "  }" +
+        "  return '';" +
+        "}" +
+        "var last=null;" +
+        "function sync(){" +
+        "  var c=hex(pick());" +
+        "  if(c!==last){last=c;try{N.setStatusBarColor(c);}catch(e){}}" +
+        "}" +
+        "sync();" +
+        "try{new MutationObserver(sync).observe(document.head,{childList:true,subtree:true,attributes:true,attributeFilter:['content','media']});}catch(e){}" +
+        "document.addEventListener('visibilitychange',sync);" +
+        "})();";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         Window w = getWindow();
-        defaultStatusColor = w.getStatusBarColor();
+        w.setStatusBarColor(DEFAULT_STATUS_COLOR);
+        WindowInsetsControllerCompat c0 = WindowCompat.getInsetsController(w, w.getDecorView());
+        if (c0 != null) c0.setAppearanceLightStatusBars(false);
 
         // Tai thỏ: cho nội dung vẽ vào vùng cutout ở cạnh ngắn (nếu không, ẩn status bar xong vẫn còn dải đen ở chỗ tai thỏ)
         if (Build.VERSION.SDK_INT >= 28) {
@@ -87,6 +176,14 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         applyBars();
+        handler.removeCallbacks(injector);
+        handler.post(injector);
+    }
+
+    @Override
+    public void onPause() {
+        handler.removeCallbacks(injector);
+        super.onPause();
     }
 
     @Override
@@ -100,9 +197,11 @@ public class MainActivity extends BridgeActivity {
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
         if (c == null) return;
         if (wantHidden) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); // vuốt mép trên để xem lại
             c.hide(WindowInsetsCompat.Type.statusBars());
         } else {
+            w.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             c.show(WindowInsetsCompat.Type.statusBars());
         }
     }
@@ -111,7 +210,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setFullscreen(final boolean on) {
             runOnUiThread(new Runnable() {
-                @Override public void run() { wantHidden = on; applyBars(); }
+                @Override public void run() {
+                    wantHidden = on;
+                    applyBars();
+                    Toast.makeText(MainActivity.this, on ? "ZFNative: ẩn thanh trạng thái" : "ZFNative: hiện thanh trạng thái", Toast.LENGTH_SHORT).show(); // tạm để dò lỗi
+                }
             });
         }
 
@@ -122,7 +225,9 @@ public class MainActivity extends BridgeActivity {
                     Window w = getWindow();
                     try {
                         if (hex == null || hex.trim().isEmpty()) {
-                            w.setStatusBarColor(defaultStatusColor);
+                            w.setStatusBarColor(DEFAULT_STATUS_COLOR);
+                            WindowInsetsControllerCompat cd = WindowCompat.getInsetsController(w, w.getDecorView());
+                            if (cd != null) cd.setAppearanceLightStatusBars(false);
                             return;
                         }
                         int color = Color.parseColor(hex.trim());
