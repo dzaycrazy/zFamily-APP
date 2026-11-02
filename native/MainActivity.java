@@ -2,6 +2,7 @@ package org.dzaycrazy.zfamily;
 
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -235,6 +236,18 @@ public class MainActivity extends BridgeActivity {
                     Toast.makeText(MainActivity.this, on ? "ZFNative: ẩn thanh trạng thái" : "ZFNative: hiện thanh trạng thái", Toast.LENGTH_SHORT).show(); // tạm để dò lỗi
                 }
             });
+        }
+
+        /** Phiên bản APK, ví dụ "1.0.5 (21)" — Cài đặt → Phiên & thiết bị hiện ở dòng "Chạy trên". */
+        @JavascriptInterface
+        public String getAppVersion() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+                return pi.versionName + " (" + code + ")";
+            } catch (Exception e) {
+                return "";
+            }
         }
 
         @JavascriptInterface
