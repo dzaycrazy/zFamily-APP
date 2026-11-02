@@ -1,6 +1,6 @@
 """Tạo icon Android trực tiếp từ assets/icon-only.png (không dùng @capacitor/assets).
 Chạy SAU `npx cap add android`, TRƯỚC `npx cap sync`."""
-import os
+import os, glob
 from PIL import Image, ImageDraw
 
 RES = "android/app/src/main/res"
@@ -81,3 +81,17 @@ open(f"{RES}/values/ic_launcher_background.xml", "w").write(
 logo = Image.new("RGBA", (256, 256), (r, g, b, 255))
 logo.alpha_composite(on_canvas(256, 0.72))
 logo.save("www/icon.png")
+
+# màn hình chờ lúc mở app (Capacitor SplashScreen dùng drawable/splash.png): nền màu + chữ Z ở giữa, thay ảnh mặc định của Capacitor
+targets = glob.glob(f"{RES}/drawable*/splash.png") or [f"{RES}/drawable/splash.png"]
+for f in targets:
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    try:
+        w, h = Image.open(f).size
+    except Exception:
+        w, h = 1080, 1920
+    canvas = Image.new("RGBA", (w, h), (r, g, b, 255))
+    side = int(min(w, h) * 0.34)
+    canvas.alpha_composite(art.resize((side, side), Image.LANCZOS), ((w - side) // 2, (h - side) // 2))
+    canvas.convert("RGB").save(f)
+print("splash:", len(targets), "file")
