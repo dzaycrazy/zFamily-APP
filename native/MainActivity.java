@@ -12,6 +12,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -52,9 +53,6 @@ public class MainActivity extends BridgeActivity {
                         if (!reloadedOnce) {
                             reloadedOnce = true;
                             wv.reload();
-                        } else if (!warnedMissing) {
-                            warnedMissing = true;
-                            Toast.makeText(MainActivity.this, "ZFNative vẫn không có trong trang (đã tải lại 1 lần)", Toast.LENGTH_LONG).show(); // tạm để dò lỗi
                         }
                     }
                 });
@@ -63,7 +61,8 @@ public class MainActivity extends BridgeActivity {
             handler.postDelayed(this, 1200);
         }
     };
-    private boolean reloadedOnce = false, warnedMissing = false;
+    private boolean reloadedOnce = false;
+    private SplashOverlay splash;               // màn hình mở app có hiệu ứng (logo reveal)
 
     // JS chèn vào trang web (chạy lặp, có cờ chống chèn trùng): bắt requestFullscreen + theme-color → gọi ZFNative
     private static final String SHIM =
@@ -166,6 +165,20 @@ public class MainActivity extends BridgeActivity {
                 startDownload(url, userAgent, contentDisposition, mimeType);
             }
         });
+
+        // Splash có hiệu ứng: phủ lên WebView cho tới khi trang web tải xong (lỗi gì cũng bỏ qua — app vẫn mở bình thường)
+        try {
+            splash = new SplashOverlay(this, DEFAULT_STATUS_COLOR);
+            splash.show((ViewGroup) findViewById(android.R.id.content), wv);
+        } catch (Throwable ignored) {
+            splash = null;
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (splash != null) splash.destroy();
+        super.onDestroy();
     }
 
     private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
@@ -233,7 +246,6 @@ public class MainActivity extends BridgeActivity {
                 @Override public void run() {
                     wantHidden = on;
                     applyBars();
-                    Toast.makeText(MainActivity.this, on ? "ZFNative: ẩn thanh trạng thái" : "ZFNative: hiện thanh trạng thái", Toast.LENGTH_SHORT).show(); // tạm để dò lỗi
                 }
             });
         }
