@@ -29,6 +29,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -47,7 +49,11 @@ public class MainActivity extends BridgeActivity {
             try {
                 final WebView wv = getBridge().getWebView();
                 // Cầu nối ZFNative chỉ có trong trang nếu được gắn TRƯỚC khi trang tải. Nếu trang https đã tải xong mà thiếu → tải lại 1 lần cho nó nhận cầu nối.
-                wv.evaluateJavascript("(function(){return typeof window.ZFNative+'|'+location.protocol;})()", new ValueCallback<String>() {
+                // Thêm typeof PublicKeyCredential: bật WebAuthn sau khi trang đã bắt đầu tải thì trang đó chưa thấy → tải lại 1 lần.
+                String probe = webAuthnOn
+                    ? "(function(){return typeof window.ZFNative+'|'+location.protocol+'|'+typeof window.PublicKeyCredential;})()"
+                    : "(function(){return typeof window.ZFNative+'|'+location.protocol;})()";
+                wv.evaluateJavascript(probe, new ValueCallback<String>() {
                     @Override public void onReceiveValue(String v) {
                         if (v == null || !v.contains("https:") || !v.contains("undefined")) return;
                         if (!reloadedOnce) {
@@ -62,6 +68,7 @@ public class MainActivity extends BridgeActivity {
         }
     };
     private boolean reloadedOnce = false;
+    private boolean webAuthnOn = false;         // WebView đã được bật WebAuthn (vân tay / passkey)
     private SplashOverlay splash;               // màn hình mở app có hiệu ứng (logo reveal)
 
     // JS chèn vào trang web (chạy lặp, có cờ chống chèn trùng): bắt requestFullscreen + theme-color → gọi ZFNative
@@ -158,6 +165,17 @@ public class MainActivity extends BridgeActivity {
         WebView wv = getBridge().getWebView();
         wv.addJavascriptInterface(new ZFNative(), "ZFNative");
 
+        // Vân tay / passkey (WebAuthn): WebView Android MẶC ĐỊNH TẮT → trang không thấy window.PublicKeyCredential nên web báo
+        // "cần HTTPS hoặc localhost" dù đang là HTTPS. Bật bằng androidx.webkit (≥1.12) + Credential Manager.
+        // Điều kiện đủ: (1) dependency androidx.webkit / androidx.credentials (xem android.yml), (2) máy chủ phục vụ
+        // /.well-known/assetlinks.json khớp package + SHA-256 chữ ký APK (Server/Passkey/passkey.js), (3) WebView đủ mới.
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+                WebSettingsCompat.setWebAuthenticationSupport(wv.getSettings(), WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP);
+                webAuthnOn = true;
+            }
+        } catch (Throwable ignored) { /* WebView cũ / thiếu thư viện → app vẫn chạy bình thường, chỉ không có vân tay */ }
+
         // Tải tệp (ảnh, file AI gửi, tệp trong chat…): WebView mặc định KHÔNG tự tải → chuyển cho DownloadManager, lưu vào thư mục Tải xuống
         wv.setDownloadListener(new DownloadListener() {
             @Override
@@ -181,6 +199,20 @@ public class MainActivity extends BridgeActivity {
         super.onDestroy();
     }
 
+    /** Trang WebView đang mở có đúng là máy chủ thật không (Endpoint.java) — xem ghi chú trong file đó. */
+    private boolean isTrustedOrigin() {
+        try {
+            String cur = getBridge().getWebView().getUrl();
+            if (cur == null) return false;
+            String host = Uri.parse(cur).getHost();
+            if (host == null) return false;
+            String real = Endpoint.host();
+            return host.equalsIgnoreCase(real) || host.toLowerCase().endsWith("." + real.toLowerCase());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
         try {
             if (url == null || url.startsWith("blob:") || url.startsWith("data:")) {
@@ -190,7 +222,10 @@ public class MainActivity extends BridgeActivity {
             String name = URLUtil.guessFileName(url, contentDisposition, mimeType);
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
             if (mimeType != null && !mimeType.isEmpty()) r.setMimeType(mimeType);
-            String cookie = CookieManager.getInstance().getCookie(url); // giữ phiên đăng nhập để tải được tệp riêng tư
+            // Chỉ đính kèm cookie phiên đăng nhập nếu trang ĐANG MỞ đúng là máy chủ thật (Endpoint.java).
+            // Phòng trường hợp ai đó sửa server.url trong capacitor.config.json trỏ app sang máy chủ khác
+            // rồi cài đè — lúc đó app vẫn mở được nhưng không tự gửi cookie của m sang nơi lạ nữa.
+            String cookie = isTrustedOrigin() ? CookieManager.getInstance().getCookie(url) : null;
             if (cookie != null && !cookie.isEmpty()) r.addRequestHeader("Cookie", cookie);
             if (userAgent != null && !userAgent.isEmpty()) r.addRequestHeader("User-Agent", userAgent);
             r.setTitle(name);

@@ -2,13 +2,19 @@ package org.dzaycrazy.zfamily;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
-import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,50 +28,64 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 /**
- * Màn hình mở app: nền đen → tên app hiện từng ký tự (trồi lên từ một "khe" cắt) → đường kẻ mảnh vẽ từ giữa ra
- * → dòng phụ hiện dần → giữ (đường kẻ thở nhẹ = đang tải) → chữ trôi lên + mờ đi, đường kẻ co về giữa
- * → mảng đen mép cong trượt lên, lộ trang web. Từ lúc lộ trang trở đi là phần của web/server.
+ * Màn hình mở app (theo video mẫu): nền tối → logo "z" (ô bo góc gradient xanh→tím) hiện dần + nở nhẹ
+ * → phồng lên một nhịp rồi sóng gradient tràn kín màn hình → chữ z thu nhỏ, trượt sang trái
+ * → "Family" hiện từng ký tự ngay cạnh chữ z → giữ (chờ trang web tải xong)
+ * → cả mảng gradient (mép dưới võng + dải sáng viền mép) trượt XUỐNG, chữ kéo vệt mờ theo, lộ trang web.
+ * Từ lúc lộ trang trở đi là phần của web/server (màn login, v.v.).
  *
- * Bố cục: tên app / đường kẻ / dòng phụ có CÙNG bề ngang (dòng phụ tự giãn chữ cho khớp), cả khối căn giữa, cao hơn
- * tâm màn hình một chút (45%) cho cân mắt. Không glow, không gradient, không chấm nhảy.
- *
- * Mượt: toàn bộ chữ + đường kẻ là MỘT view vẽ bằng Canvas theo đồng hồ (thời gian → trạng thái), mỗi khung chỉ vẽ vài
- * ký tự và 1 hình chữ nhật; mảng đen chỉ dịch translationY (GPU). Không đo/dàn lại layout trong lúc chạy.
+ * Mượt: chữ + logo + sóng tràn là MỘT view vẽ bằng Canvas theo đồng hồ (thời gian → trạng thái).
+ * Mảng gradient lúc thoát là path tĩnh, chỉ dịch translationY (GPU). Không đo/dàn lại layout trong lúc chạy.
  * Chỉ dùng API Android cơ bản. Mọi lỗi đều bị nuốt ở MainActivity: splash hỏng thì app vẫn mở bình thường.
  */
 final class SplashOverlay {
     // ---- chỉnh ở đây ----
-    private static final String WORDMARK = "zFamily";
-    private static final String TAGLINE = "Nơi cả nhà chúng ta gặp nhau";
-    private static final long MIN_MS = 2600;       // tối thiểu trước khi được phép lộ trang
-    private static final long MAX_MS = 9000;       // tối đa: mạng chậm cũng không kẹt mãi ở splash
+    private static final String Z = "z";
+    private static final String REST = "Family";
+    private static final float SPEED = 1f;          // nhân toàn bộ nhịp vào: 1.25 = nhanh hơn 25%, 0.8 = chậm hơn
+    private static final long MAX_MS = 9000;        // tối đa: mạng chậm cũng không kẹt mãi ở splash
     private static final long POLL_MS = 150;
-    // nhịp vào (ms, tính từ khung đầu tiên)
-    private static final float NAME_START = 300, NAME_STAGGER = 55, NAME_LETTER_MS = 700;
-    private static final float LINE_START = 750, LINE_MS = 800;
-    private static final float TAG_START = 1050, TAG_MS = 700;
-    private static final float INTRO_END = 1750;   // sau mốc này đường kẻ bắt đầu "thở"
-    private static final float BREATH_MS = 1800;
+    // nhịp vào (ms theo nhịp chuẩn, tính từ khung đầu tiên)
+    private static final float LOGO_IN_START = 150, LOGO_IN_MS = 600;   // logo hiện dần + nở nhẹ
+    private static final float PULSE_START = 1350, PULSE_MS = 200;      // logo phồng nhẹ ngay trước khi tràn
+    private static final float FLOOD_START = 1550, FLOOD_MS = 700;      // sóng gradient tràn kín màn
+    private static final float Z_MOVE_START = 3000, Z_MOVE_MS = 700;    // chữ z thu nhỏ + trượt sang trái
+    private static final float REST_START = 3650, REST_STAGGER = 70, REST_LETTER_MS = 520; // "Family" hiện từng ký tự
+    private static final float HOLD_END = 5300;     // sớm nhất được phép lộ trang (nhịp chuẩn)
     // nhịp ra
-    private static final long EXIT_MS = 320;       // chữ trôi lên + mờ, đường kẻ co lại
-    private static final long REVEAL_MS = 850;     // mảng đen trượt lên
-    private static final float CURVE_DEPTH = 0.22f; // độ võng của mép cong (tỉ lệ chiều cao màn hình)
-    // kích thước theo dp (không đổi theo cỡ chữ hệ thống — đây là logo, không phải văn bản)
-    private static final float NAME_DP = 30, TAG_DP = 11.5f, NAME_TRACK_EM = 0.10f;
-    private static final float GAP_NAME_LINE_DP = 16, GAP_LINE_TAG_DP = 14, CENTER_Y = 0.45f;
-    private static final int NAME_COLOR = 0xFFF2F2F2;
-    private static final int TAG_COLOR = 0xFF7B7A7A;
-    private static final float LINE_ALPHA = 0.28f;
+    private static final long EXIT_MS = 520;        // mảng gradient trượt xuống
+    private static final float GHOST_LAG = 0.07f;   // độ giãn của vệt mờ sau chữ lúc trượt
+    // hình
+    private static final float CURVE_DEPTH = 0.055f; // độ võng mép trên của mảng lúc thoát (tỉ lệ chiều cao màn)
+    private static final float BAND_THICK = 0.03f;   // bề dày dải sáng viền mép
+    private static final float BOW = 0.07f;          // độ phồng mép sóng lúc đang tràn
+    private static final float TILE_FRAC = 0.26f;    // cạnh logo / bề ngang màn
+    private static final float TILE_RADIUS = 0.22f;  // bo góc logo / cạnh
+    private static final float PULSE_SCALE = 0.07f;
+    private static final float CENTER_Y = 0.47f;
+    private static final float WORD_W_FRAC = 0.42f;  // bề ngang "zFamily" / bề ngang màn
+    private static final float Z_RATIO = 1.25f;      // z to hơn "Family" (như chữ M đầu tiên trong video)
+    private static final float GAP_EM = 0.03f, TRACK_EM = 0.03f;
+    // màu chủ đạo lấy đúng từ icon app (assets/icon-only.png): xanh dương → xanh chàm → tím, chéo từ góc trái-trên xuống phải-dưới
+    private static final int[] GRAD_COLORS = {0xFF0074FB, 0xFF1A4AFC, 0xFFA004F2};
+    private static final float[] GRAD_POS = {0f, 0.5f, 1f};
+    // màu trung tính (cùng bảng màu giao diện app): đen nền #0f0f12 (MainActivity truyền vào) / xám / trắng
+    private static final int WHITE = 0xFFFFFFFF;      // logo Z + chữ Family
+    private static final int BAND_COLOR = 0xFFECECF1; // dải sáng viền mép = xám sáng của app
+    private static final float Z_LOGO_H = 0.66f;      // chiều cao logo Z / "cỡ chữ z" (logo Z lấy từ icon app: res/drawable-nodpi/splash_z.png)
     // ---------------------
+
+    private static final float IDLE_AT = REST_START + REST_STAGGER * (REST.length() - 1) + REST_LETTER_MS + 60;
 
     private final Activity act;
     private final int bg;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FrameLayout root;
     private PanelView panel;
-    private LockupView lockup;
-    private ObjectAnimator reveal;
+    private StageView stage;
+    private ValueAnimator exit;
     private WebView web;
+    private Bitmap logo;               // chữ Z của icon app (mặt nạ trắng, nền trong suốt); null → vẽ chữ z bằng font
     private boolean done = false, checking = false;
 
     SplashOverlay(Activity act, int bgColor) {
@@ -73,34 +93,66 @@ final class SplashOverlay {
         this.bg = bgColor;
     }
 
+    /** Logo Z lấy từ icon app. Không có file / lỗi giải mã → trả null, splash tự vẽ chữ z bằng font như cũ. */
+    private Bitmap loadLogo() {
+        try {
+            int id = act.getResources().getIdentifier("splash_z", "drawable", act.getPackageName());
+            if (id == 0) return null;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inScaled = false;
+            Bitmap b = BitmapFactory.decodeResource(act.getResources(), id, o);
+            if (b != null) b.setHasMipMap(true);   // thu nhỏ mượt, không răng cưa
+            return b;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static float clamp01(float v) {
         return v < 0f ? 0f : (v > 1f ? 1f : v);
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
     }
 
     void show(ViewGroup parent, WebView wv) {
         web = wv;
 
         root = new FrameLayout(act);
-        root.setBackgroundColor(bg);   // phủ kín ngay từ khung đầu; bỏ đi lúc bắt đầu lộ trang
+        root.setBackgroundColor(bg);   // phủ kín ngay từ khung đầu; bỏ đi lúc bắt đầu thoát
         root.setClickable(true);       // nuốt thao tác chạm khi đang splash
 
-        panel = new PanelView(act, bg);
+        // mảng gradient (dùng lúc thoát) nằm dưới, ẩn cho tới khi sóng tràn kín màn
+        panel = new PanelView(act);
+        panel.setVisibility(View.INVISIBLE);
         root.addView(panel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP));
 
-        lockup = new LockupView(act);
-        root.addView(lockup, new FrameLayout.LayoutParams(
+        logo = loadLogo();
+        stage = new StageView(act, logo);
+        root.addView(stage, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         parent.addView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // lịch tắt: sau MIN_MS bắt đầu dò trang web đã sẵn sàng chưa; quá MAX_MS thì tắt luôn
-        handler.postDelayed(poll, MIN_MS);
+        // sóng tràn xong → mảng gradient (cùng một hình) thế chỗ
+        handler.postDelayed(showPanel, (long) ((FLOOD_START + FLOOD_MS) / SPEED) + 80);
+        // lịch tắt: sau minMs bắt đầu dò trang web đã sẵn sàng chưa; quá maxMs thì tắt luôn
+        long minMs = (long) (HOLD_END / SPEED);
+        handler.postDelayed(poll, minMs);
         handler.postDelayed(new Runnable() {
             @Override public void run() { dismiss(); }
-        }, MAX_MS);
+        }, Math.max(MAX_MS, minMs + 1500));
     }
+
+    private final Runnable showPanel = new Runnable() {
+        @Override public void run() {
+            if (panel != null) panel.setVisibility(View.VISIBLE);
+            if (stage != null) stage.setPanelOn();
+        }
+    };
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -126,28 +178,39 @@ final class SplashOverlay {
         });
     }
 
-    /** Tắt splash: chữ trôi lên + mờ, đường kẻ co lại → mảng đen mép cong trượt lên lộ trang → gỡ khỏi cây view. */
+    /** Tắt splash: mảng gradient trượt xuống (chữ kéo vệt mờ theo) → lộ trang → gỡ khỏi cây view. */
     void dismiss() {
         if (done || root == null) return;
         done = true;
         handler.removeCallbacksAndMessages(null);
-        if (lockup != null) lockup.startExit();
-        handler.postDelayed(new Runnable() {
-            @Override public void run() { startReveal(); }
-        }, EXIT_MS - 20);   // gối đầu 20ms cho liền mạch
+        startExit();
     }
 
-    private void startReveal() {
-        if (root == null || panel == null) return;
-        root.setBackgroundColor(Color.TRANSPARENT);   // từ đây chỉ còn mảng đen cong che trang
-        float dist = panel.getHeight();               // trượt đủ xa để cả mép cong ra khỏi đỉnh màn hình
-        reveal = ObjectAnimator.ofFloat(panel, View.TRANSLATION_Y, 0f, -dist);
-        reveal.setDuration(REVEAL_MS);
-        reveal.setInterpolator(new PathInterpolator(0.7f, 0f, 0.2f, 1f)); // bứt nhanh, hạ cánh êm
-        reveal.addListener(new AnimatorListenerAdapter() {
+    private void startExit() {
+        if (root == null || panel == null || stage == null) return;
+        final PanelView pv = panel;
+        final StageView sv = stage;
+        pv.setVisibility(View.VISIBLE);
+        sv.setPanelOn();                              // ngừng vẽ hình sóng: mảng gradient đã đè đúng chỗ đó
+        pv.markMoving();
+        root.setBackgroundColor(Color.TRANSPARENT);   // từ đây chỉ còn mảng gradient che trang
+        final float extra = pv.getExtra();
+        final float total = pv.getHeight();           // quãng trượt: đủ để cả mép võng + dải sáng ra khỏi đáy màn hình
+
+        exit = ValueAnimator.ofFloat(0f, 1f);
+        exit.setDuration(EXIT_MS);
+        exit.setInterpolator(new PathInterpolator(0.65f, 0f, 0.25f, 1f)); // chậm rồi lao xuống
+        exit.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator a) {
+                float v = (Float) a.getAnimatedValue();   // đã qua interpolator
+                pv.setTranslationY(-extra + total * v);
+                sv.setExit(v, total);                     // chữ + vệt mờ đi cùng nhịp với mảng gradient
+            }
+        });
+        exit.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) { detach(); }
         });
-        reveal.start();
+        exit.start();
     }
 
     /** Gọi khi Activity bị huỷ. */
@@ -158,15 +221,16 @@ final class SplashOverlay {
     }
 
     private void detach() {
-        if (reveal != null) {
-            ObjectAnimator r = reveal;
-            reveal = null;
+        if (exit != null) {
+            ValueAnimator r = exit;
+            exit = null;
             r.removeAllListeners();
+            r.removeAllUpdateListeners();
             r.cancel();
         }
-        if (lockup != null) {
-            lockup.stop();
-            lockup = null;
+        if (stage != null) {
+            stage.stop();
+            stage = null;
         }
         if (root != null) {
             ViewGroup p = (ViewGroup) root.getParent();
@@ -176,163 +240,243 @@ final class SplashOverlay {
         }
     }
 
+    /** Gán gradient xanh→tím vào đúng hình chữ nhật (l,t,w,h) — dùng chung cho sóng tràn và mảng thoát để khớp màu từng điểm ảnh. */
+    private static void fitGradient(Paint p, LinearGradient g, Matrix m, float l, float t, float w, float h) {
+        m.setScale(w, h);
+        m.postTranslate(l, t);
+        g.setLocalMatrix(m);
+        p.setShader(g);   // gán lại sau setLocalMatrix thì Paint mới nhận ma trận mới
+    }
+
     /**
-     * Khối chữ: tên app (từng ký tự trồi lên từ khe cắt) / đường kẻ mảnh / dòng phụ.
+     * Sân khấu: logo → sóng tràn → chữ z + "Family" → (lúc thoát) chữ trượt xuống kèm vệt mờ.
      * Trạng thái là hàm của thời gian → không có animator lẻ tẻ nào phải đồng bộ với nhau.
      */
-    private static final class LockupView extends View {
-        private final Paint word = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint tag = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint line = new Paint();
+    private static final class StageView extends View {
+        private final Paint tile = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint zP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint restP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint logoP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final RectF dst = new RectF();
+        private final Bitmap logoBmp;
+        private final float logoAspect;   // rộng / cao của logo Z
+        private final Path shape = new Path();
+        private final Matrix gm = new Matrix();
+        private final LinearGradient grad = new LinearGradient(0f, 0f, 1f, 1f, GRAD_COLORS, GRAD_POS, Shader.TileMode.CLAMP);
         private final PathInterpolator easeOut = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
         private final PathInterpolator easeInOut = new PathInterpolator(0.65f, 0f, 0.35f, 1f);
-        private final PathInterpolator easeIn = new PathInterpolator(0.4f, 0f, 1f, 1f);
+        private final PathInterpolator easeFlood = new PathInterpolator(0.7f, 0f, 0.3f, 1f);
         private final float dp;
-        private long t0 = -1;          // khung vẽ đầu tiên
-        private long exitAt = -1;
-        private boolean stopped = false;
+        private long t0 = -1;
+        private boolean stopped = false, panelOn = false;
+        private float exitV = -1f, exitTotal = 0f;   // exitV < 0: chưa thoát
 
         // bố cục (tính lại chỉ khi kích thước đổi)
         private int cw = -1, ch = -1;
-        private float[] letterX;
-        private float cx, wordW, baseY, lineY, lineT, tagX, tagY, clipTop, clipBottom;
+        private float cx, cy, side, tileR, zBig, zSmall, zEndX, zEndBase, restBase, restSize, clipTop, clipBottom;
+        private float[] restX;
 
-        LockupView(Context c) {
+        StageView(Context c, Bitmap logo) {
             super(c);
             dp = c.getResources().getDisplayMetrics().density;
-            word.setColor(NAME_COLOR);
-            word.setTextSize(NAME_DP * dp);
-            word.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-            tag.setColor(TAG_COLOR);
-            tag.setTextSize(TAG_DP * dp);
-            tag.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            line.setColor(Color.WHITE);
-            line.setStyle(Paint.Style.FILL);
+            logoBmp = logo;
+            logoAspect = logo != null && logo.getHeight() > 0 ? (float) logo.getWidth() / logo.getHeight() : 1f;
+            tile.setShader(grad);
+            zP.setColor(WHITE);
+            zP.setTextAlign(Paint.Align.CENTER);
+            zP.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+            restP.setColor(WHITE);
+            restP.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         }
 
-        void startExit() {
-            exitAt = SystemClock.uptimeMillis();
-            postInvalidateOnAnimation();
+        void setPanelOn() {
+            panelOn = true;
+            invalidate();
+        }
+
+        void setExit(float v, float total) {
+            exitV = v;
+            exitTotal = total;
+            invalidate();
         }
 
         void stop() {
             stopped = true;
         }
 
-        private void layoutLockup(int w, int h) {
+        private void layoutStage(int w, int h) {
             cw = w;
             ch = h;
             cx = w / 2f;
-            int n = WORDMARK.length();
-            float size = word.getTextSize();
-            float track = NAME_TRACK_EM * size;
+            cy = h * CENTER_Y;
+            side = Math.max(72f * dp, Math.min(120f * dp, w * TILE_FRAC));
+            tileR = side * TILE_RADIUS;
+            zBig = side * 0.98f;   // chữ z trong ô logo
 
-            // vị trí từng ký tự: bề rộng tiền tố (giữ kerning) + giãn chữ; cả từ căn giữa theo bề rộng nhìn thấy
-            wordW = word.measureText(WORDMARK) + track * (n - 1);
-            float x0 = cx - wordW / 2f;
-            letterX = new float[n];
-            for (int i = 0; i < n; i++) {
-                letterX[i] = x0 + word.measureText(WORDMARK, 0, i) + track * i;
+            // đo ở cỡ chuẩn 100 để suy ra cỡ thật cho vừa bề ngang mục tiêu
+            int n = REST.length();
+            zP.setTextSize(100f * Z_RATIO);
+            restP.setTextSize(100f);
+            float zw100 = logoBmp != null ? 100f * Z_RATIO * Z_LOGO_H * logoAspect : zP.measureText(Z);
+            float gapEm = logoBmp != null ? 0.16f : GAP_EM;   // logo Z tròn đầy, cần khe rộng hơn chữ z
+            float total100 = zw100 + gapEm * 100f + restP.measureText(REST) + TRACK_EM * 100f * (n - 1);
+            float target = Math.max(130f * dp, Math.min(260f * dp, w * WORD_W_FRAC));
+            float k = target / total100;
+            restSize = 100f * k;
+            zSmall = 100f * Z_RATIO * k;
+            zP.setTextSize(zSmall);
+            restP.setTextSize(restSize);
+
+            float zw = logoBmp != null ? zSmall * Z_LOGO_H * logoAspect : zP.measureText(Z);
+            float gap = gapEm * restSize, track = TRACK_EM * restSize;
+            float x0 = cx - target / 2f;
+            zEndX = x0 + zw / 2f;
+            float rx = x0 + zw + gap;
+            restX = new float[n];
+            for (int i = 0; i < n; i++) restX[i] = rx + restP.measureText(REST, 0, i) + track * i;
+
+            restBase = cy + 0.355f * restSize;   // tâm chiều cao chữ hoa nằm đúng tâm khối
+            zEndBase = restBase;
+            Paint.FontMetrics fm = restP.getFontMetrics();
+            clipTop = restBase + fm.ascent;
+            clipBottom = restBase + fm.descent;
+        }
+
+        /** Ô logo → hình tràn kín màn: rộng ra trước, cao ra sau, mép trên/dưới phồng cong rồi thẳng lại. */
+        private void drawShape(Canvas c, float a, float scale, float fp) {
+            float half = side * scale / 2f;
+            float l0 = cx - half, r0 = cx + half, tp0 = cy - half, b0 = cy + half;
+            float ovX = 0.06f * cw, ovY = 0.14f * ch;   // tràn quá mép màn một chút cho chắc
+            float fw = easeOut.getInterpolation(clamp01(fp * 1.7f));
+            float l = lerp(l0, -ovX, fw), r = lerp(r0, cw + ovX, fw);
+            float t = lerp(tp0, -ovY, fp), b = lerp(b0, ch + ovY, fp);
+            float rad = tileR * (1f - fp);
+            float bow = BOW * ch * (float) Math.sin(Math.PI * fp);
+
+            shape.reset();
+            shape.moveTo(l + rad, t);
+            shape.quadTo(cx, t - 2f * bow, r - rad, t);
+            shape.quadTo(r, t, r, t + rad);
+            shape.lineTo(r, b - rad);
+            shape.quadTo(r, b, r - rad, b);
+            shape.quadTo(cx, b + 2f * bow, l + rad, b);
+            shape.quadTo(l, b, l, b - rad);
+            shape.lineTo(l, t + rad);
+            shape.quadTo(l, t, l + rad, t);
+            shape.close();
+
+            float gl = lerp(l0, 0f, fp), gt = lerp(tp0, 0f, fp), gr = lerp(r0, cw, fp), gb = lerp(b0, ch, fp);
+            fitGradient(tile, grad, gm, gl, gt, gr - gl, gb - gt);
+            tile.setAlpha(Math.round(255 * a));
+            c.drawPath(shape, tile);
+        }
+
+        /** Vẽ chữ Z: logo của icon app (tâm đặt đúng chỗ tâm chữ z) hoặc chữ z bằng font nếu thiếu logo. */
+        private void drawZ(Canvas c, float x, float base, float size, float alpha) {
+            if (logoBmp != null) {
+                float h = size * Z_LOGO_H, w = h * logoAspect;
+                float mid = base - 0.265f * size;   // cùng tâm dọc với chữ z cùng cỡ
+                dst.set(x - w / 2f, mid - h / 2f, x + w / 2f, mid + h / 2f);
+                logoP.setAlpha(Math.round(255 * alpha));
+                c.drawBitmap(logoBmp, null, dst, logoP);
+            } else {
+                zP.setTextSize(size);
+                zP.setAlpha(Math.round(255 * alpha));
+                c.drawText(Z, x, base, zP);
             }
+        }
 
-            // dòng phụ giãn chữ cho khớp đúng bề ngang tên app (kẹp trong khoảng dễ đọc)
-            float tsize = tag.getTextSize();
-            tag.setLetterSpacing(0f);
-            int m = TAGLINE.length();
-            float sp = (wordW - tag.measureText(TAGLINE)) / (m - 1);
-            sp = Math.max(0.02f * tsize, Math.min(0.14f * tsize, sp));
-            tag.setLetterSpacing(sp / tsize);
-            float tw = tag.measureText(TAGLINE) - sp;   // bỏ khoảng giãn thừa sau ký tự cuối
-            tagX = cx - tw / 2f;
+        /** Chữ z + "Family" (z là cỡ/vị trí đang nội suy). dy: độ dịch dọc (lúc thoát); am: độ đậm (vệt mờ). */
+        private void drawWord(Canvas c, float t, float dy, float am, float za, float zSize, float zx, float zb) {
+            drawZ(c, zx, zb + dy, zSize, za * am);
 
-            // dọc: khối [chiều cao chữ hoa / khe / đường kẻ / khe / dòng phụ] căn giữa tại CENTER_Y
-            lineT = Math.max(1f, Math.round(0.75f * dp));
-            float capH = 0.73f * size;
-            float tagCap = 0.72f * tsize;
-            float blockH = capH + GAP_NAME_LINE_DP * dp + lineT + GAP_LINE_TAG_DP * dp + tagCap;
-            float top = h * CENTER_Y - blockH / 2f;
-            baseY = top + capH;
-            lineY = baseY + GAP_NAME_LINE_DP * dp;
-            tagY = lineY + lineT + GAP_LINE_TAG_DP * dp + tagCap;
-
-            Paint.FontMetrics fm = word.getFontMetrics();
-            clipTop = baseY + fm.ascent;
-            clipBottom = baseY + fm.descent;
+            restP.setTextSize(restSize);
+            float rise = 0.7f * restSize;
+            int n = REST.length();
+            for (int i = 0; i < n; i++) {
+                float p = clamp01((t - (REST_START + i * REST_STAGGER)) / REST_LETTER_MS);
+                if (p <= 0f) continue;
+                float e = easeOut.getInterpolation(p);
+                float al = Math.min(1f, e * 2.2f) * am;
+                if (al <= 0f) continue;
+                restP.setAlpha(Math.round(255 * al));
+                boolean mask = p < 1f;   // trồi lên từ khe cắt, chỉ cắt lúc đang vào
+                if (mask) {
+                    c.save();
+                    c.clipRect(0f, clipTop + dy, (float) cw, clipBottom + dy);
+                }
+                c.drawText(REST, i, i + 1, restX[i], restBase + (1f - e) * rise + dy, restP);
+                if (mask) c.restore();
+            }
         }
 
         @Override
         protected void onDraw(Canvas c) {
             if (stopped) return;
-            if (cw != getWidth() || ch != getHeight()) layoutLockup(getWidth(), getHeight());
+            if (cw != getWidth() || ch != getHeight()) layoutStage(getWidth(), getHeight());
             long now = SystemClock.uptimeMillis();
             if (t0 < 0) t0 = now;
-            float t = now - t0;
+            float t = (now - t0) * SPEED;
+            boolean exiting = exitV >= 0f;
 
-            float xo = exitAt < 0 ? 0f : Math.min(1f, (now - exitAt) / (float) EXIT_MS);
-            float fade = 1f - easeIn.getInterpolation(xo);
-            float drift = -6f * dp * easeIn.getInterpolation(xo);
+            // logo hiện dần + nở nhẹ, phồng một nhịp rồi tràn kín màn
+            float a = easeOut.getInterpolation(clamp01((t - LOGO_IN_START) / LOGO_IN_MS));
+            float scale = (0.88f + 0.12f * a)
+                    * (1f + PULSE_SCALE * easeOut.getInterpolation(clamp01((t - PULSE_START) / PULSE_MS)));
+            float fp = easeFlood.getInterpolation(clamp01((t - FLOOD_START) / FLOOD_MS));
+            if (a > 0f && !panelOn) drawShape(c, a, scale, fp);
 
-            // tên app: từng ký tự trồi lên từ khe cắt (chỉ cắt trong lúc đang vào)
-            int n = WORDMARK.length();
-            float rise = 0.9f * word.getTextSize();
-            for (int i = 0; i < n; i++) {
-                float p = clamp01((t - (NAME_START + i * NAME_STAGGER)) / NAME_LETTER_MS);
-                if (p <= 0f) continue;
-                float e = easeOut.getInterpolation(p);
-                float a = Math.min(1f, e * 2.2f) * fade;
-                if (a <= 0f) continue;
-                word.setAlpha(Math.round(255 * a));
-                boolean mask = p < 1f;
-                if (mask) {
-                    c.save();
-                    c.clipRect(0f, clipTop, (float) cw, clipBottom);
-                }
-                c.drawText(WORDMARK, i, i + 1, letterX[i], baseY + (1f - e) * rise + drift, word);
-                if (mask) c.restore();
-            }
+            // chữ z: nằm giữa ô logo → thu nhỏ, trượt sang trái thành chữ cái đầu của "zFamily"
+            float baseSize = zBig * scale;
+            float startBase = cy + 0.265f * baseSize;   // tâm chiều cao chữ thường z trùng tâm ô logo
+            float mp = easeInOut.getInterpolation(clamp01((t - Z_MOVE_START) / Z_MOVE_MS));
+            float zSize = lerp(baseSize, zSmall, mp);
+            float zx = lerp(cx, zEndX, mp);
+            float zb = lerp(startBase, zEndBase, mp);
 
-            // đường kẻ: vẽ từ giữa ra, sau đó "thở" nhẹ; lúc ra thì co về giữa
-            float lp = easeInOut.getInterpolation(clamp01((t - LINE_START) / LINE_MS));
-            float scale = lp * (1f - easeInOut.getInterpolation(xo));
-            if (scale > 0f) {
-                float breath = 1f;
-                if (t > INTRO_END) {
-                    breath = 0.75f + 0.25f * (float) Math.cos(2.0 * Math.PI * (t - INTRO_END) / BREATH_MS);
-                }
-                line.setAlpha(Math.round(255 * LINE_ALPHA * breath));
-                float half = wordW / 2f * scale;
-                c.drawRect(cx - half, lineY, cx + half, lineY + lineT, line);
-            }
-
-            // dòng phụ: hiện dần, nhích lên 4dp
-            float tp = clamp01((t - TAG_START) / TAG_MS);
-            if (tp > 0f) {
-                float te = easeOut.getInterpolation(tp);
-                float a = te * fade;
-                if (a > 0f) {
-                    tag.setAlpha(Math.round(255 * a));
-                    c.drawText(TAGLINE, tagX, tagY + (1f - te) * 4f * dp + drift, tag);
+            if (!exiting) {
+                if (a > 0f) drawWord(c, t, 0f, 1f, a, zSize, zx, zb);
+            } else {
+                // thoát: chữ trượt xuống cùng mảng gradient, kéo 2 vệt mờ phía sau (mép trên, trễ hơn)
+                float disp = exitV * exitTotal;
+                for (int k = 2; k >= 0; k--) {
+                    float am = k == 0 ? 1f : (k == 1 ? 0.45f : 0.2f);
+                    drawWord(c, t, disp * (1f - GHOST_LAG * k), am, 1f, zSize, zx, zb);
                 }
             }
 
-            if (xo < 1f) postInvalidateOnAnimation();   // chạy theo vsync tới khi chữ ra hết
+            // tới khi mọi thứ đã vào xong thì nghỉ vẽ (đứng yên); lúc thoát animator tự gọi invalidate
+            if (!exiting && t < IDLE_AT) postInvalidateOnAnimation();
         }
     }
 
     /**
-     * Mảng đen: phần thân chữ nhật + mép dưới cong võng (thấp nhất lệch trái ~38%, bên phải cao hơn).
-     * View cao hơn màn hình một đoạn "độ võng" để mép cong nằm ngay dưới đáy màn hình lúc đầu;
-     * khi trượt lên (translationY) thì mép cong đi vào tầm nhìn rồi ra khỏi đỉnh.
+     * Mảng gradient lúc thoát: thân chữ nhật + mép trên võng xuống (giữa thấp hơn hai bên) + dải sáng viền mép.
+     * View cao hơn màn hình một đoạn "extra" để phần mép võng nằm ngay trên đỉnh màn lúc đầu (ngoài tầm nhìn);
+     * khi trượt xuống (translationY) thì mép đi vào tầm nhìn rồi ra khỏi đáy.
      */
     private static final class PanelView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-        private int baseH, depth;
+        private final Paint main = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path mainPath = new Path();
+        private final Path bandPath = new Path();
+        private final LinearGradient grad = new LinearGradient(0f, 0f, 1f, 1f, GRAD_COLORS, GRAD_POS, Shader.TileMode.CLAMP);
+        private final Matrix gm = new Matrix();
+        private int baseH, depth, bandH, extra;
+        private boolean moving = false;
 
-        PanelView(Context c, int color) {
+        PanelView(Context c) {
             super(c);
-            paint.setColor(color);
-            paint.setStyle(Paint.Style.FILL);
+            main.setShader(grad);
+            band.setColor(BAND_COLOR);
+        }
+
+        int getExtra() {
+            return extra;
+        }
+
+        void markMoving() {
+            moving = true;
         }
 
         @Override
@@ -341,25 +485,34 @@ final class SplashOverlay {
             int h = MeasureSpec.getSize(hSpec);
             baseH = h;
             depth = Math.round(h * CURVE_DEPTH);
-            setMeasuredDimension(w, h + depth);
+            bandH = Math.round(h * BAND_THICK);
+            extra = depth + bandH + 2;
+            setMeasuredDimension(w, h + extra);
         }
 
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
-            float bh = baseH, d = depth;
-            path.reset();
-            path.moveTo(0, 0);
-            path.lineTo(w, 0);
-            path.lineTo(w, bh);                                   // bên phải: cao nhất của mép cong (ngay đáy màn hình)
-            path.cubicTo(0.66f * w, bh + 1.30f * d,               // võng xuống
-                    0.18f * w, bh + 1.05f * d,
-                    0, bh + 0.5f * d);                            // bên trái: lửng chừng
-            path.close();
+            float d = depth, b = bandH;
+            bandPath.reset();
+            bandPath.moveTo(0, 0);
+            bandPath.quadTo(w / 2f, 2f * d, w, 0);            // dải sáng: mép võng cao hơn mép chính đúng bề dày dải
+            bandPath.lineTo(w, h);
+            bandPath.lineTo(0, h);
+            bandPath.close();
+            mainPath.reset();
+            mainPath.moveTo(0, b);
+            mainPath.quadTo(w / 2f, b + 2f * d, w, b);        // giữa thấp hơn hai bên
+            mainPath.lineTo(w, h);
+            mainPath.lineTo(0, h);
+            mainPath.close();
+            fitGradient(main, grad, gm, 0f, extra, w, baseH);        // gradient phủ đúng phần nằm trong màn hình
+            if (!moving) setTranslationY(-extra);              // mép võng nằm ngoài đỉnh màn hình lúc đầu
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            canvas.drawPath(path, paint);
+            canvas.drawPath(bandPath, band);
+            canvas.drawPath(mainPath, main);
         }
     }
 }
