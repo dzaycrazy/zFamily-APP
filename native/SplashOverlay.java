@@ -40,7 +40,7 @@ import android.widget.FrameLayout;
  */
 final class SplashOverlay {
     // ---- chỉnh ở đây ----
-    private static final String Z = "z";
+    private static final String Z_CHAR = "z";
     private static final String REST = "Family";
     private static final float SPEED = 1f;          // nhân toàn bộ nhịp vào: 1.25 = nhanh hơn 25%, 0.8 = chậm hơn
     private static final long MAX_MS = 9000;        // tối đa: mạng chậm cũng không kẹt mãi ở splash
@@ -317,7 +317,7 @@ final class SplashOverlay {
             int n = REST.length();
             zP.setTextSize(100f * Z_RATIO);
             restP.setTextSize(100f);
-            float zw100 = logoBmp != null ? 100f * Z_RATIO * Z_LOGO_H * logoAspect : zP.measureText(Z);
+            float zw100 = logoBmp != null ? 100f * Z_RATIO * Z_LOGO_H * logoAspect : zP.measureText(Z_CHAR);
             float gapEm = logoBmp != null ? 0.16f : GAP_EM;   // logo Z tròn đầy, cần khe rộng hơn chữ z
             float total100 = zw100 + gapEm * 100f + restP.measureText(REST) + TRACK_EM * 100f * (n - 1);
             float target = Math.max(130f * dp, Math.min(260f * dp, w * WORD_W_FRAC));
@@ -327,7 +327,7 @@ final class SplashOverlay {
             zP.setTextSize(zSmall);
             restP.setTextSize(restSize);
 
-            float zw = logoBmp != null ? zSmall * Z_LOGO_H * logoAspect : zP.measureText(Z);
+            float zw = logoBmp != null ? zSmall * Z_LOGO_H * logoAspect : zP.measureText(Z_CHAR);
             float gap = gapEm * restSize, track = TRACK_EM * restSize;
             float x0 = cx - target / 2f;
             zEndX = x0 + zw / 2f;
@@ -382,7 +382,7 @@ final class SplashOverlay {
             } else {
                 zP.setTextSize(size);
                 zP.setAlpha(Math.round(255 * alpha));
-                c.drawText(Z, x, base, zP);
+                c.drawText(Z_CHAR, x, base, zP);
             }
         }
 
