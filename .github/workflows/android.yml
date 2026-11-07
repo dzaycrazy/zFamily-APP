@@ -100,12 +100,14 @@ jobs:
           PY
           cat android/app/src/main/AndroidManifest.xml
 
-      - name: Ẩn tai thỏ / thanh trạng thái + tải tệp (ZFNative)
+      - name: Ẩn tai thỏ / thanh trạng thái + tải tệp (ZFNative) + splash động
         run: |
           d="android/app/src/main/java/org/dzaycrazy/zfamily"
           mkdir -p "$d"
           cp native/MainActivity.java "$d/MainActivity.java"
+          cp native/SplashOverlay.java "$d/SplashOverlay.java"      # màn hình mở app có hiệu ứng logo
           grep -n "ZFNative" "$d/MainActivity.java"
+          grep -n "class SplashOverlay" "$d/SplashOverlay.java"
 
       - name: Đặt số phiên bản app (versionName = "version" trong package.json, versionCode = số lần chạy workflow)
         run: |
