@@ -48,6 +48,24 @@ jobs:
 
       - run: npx cap sync android
 
+      - name: Vân tay / passkey trong WebView (androidx.webkit + Credential Manager)
+        run: |
+          python3 - <<'PY'
+          import re
+          p = "android/app/build.gradle"
+          s = open(p, encoding="utf-8").read()
+          deps = [
+              'implementation "androidx.webkit:webkit:1.12.1"',                                  # setWebAuthenticationSupport (1.12.0 bị lỗi API → dùng 1.12.1 trở lên)
+              'implementation "androidx.credentials:credentials:1.3.0"',                         # WebView gọi Credential Manager qua thư viện này
+              'implementation "androidx.credentials:credentials-play-services-auth:1.3.0"',      # Android < 14: Credential Manager qua Google Play services
+          ]
+          add = "\n".join("    " + d for d in deps if d.split('"')[1] not in s)
+          if add:
+              s = re.sub(r"^dependencies \{\n", "dependencies {\n" + add + "\n", s, count=1, flags=re.M)
+              open(p, "w", encoding="utf-8").write(s)
+          PY
+          grep -nE "androidx.webkit|androidx.credentials" android/app/build.gradle
+
       - name: Quyền + app link
         run: |
           python3 - <<'PY'
@@ -106,8 +124,13 @@ jobs:
           mkdir -p "$d"
           cp native/MainActivity.java "$d/MainActivity.java"
           cp native/SplashOverlay.java "$d/SplashOverlay.java"      # màn hình mở app có hiệu ứng logo
+          cp native/Endpoint.java "$d/Endpoint.java"                # địa chỉ máy chủ (ở dạng rối) dùng để chặn gửi cookie nhầm chỗ
+          r="android/app/src/main/res/drawable-nodpi"
+          mkdir -p "$r"
+          cp native/splash_z.png "$r/splash_z.png"                  # chữ Z của icon app, dùng cho splash
           grep -n "ZFNative" "$d/MainActivity.java"
           grep -n "class SplashOverlay" "$d/SplashOverlay.java"
+          grep -n "class Endpoint" "$d/Endpoint.java"
 
       - name: Đặt số phiên bản app (versionName = "version" trong package.json, versionCode = số lần chạy workflow)
         run: |
