@@ -1,7 +1,14 @@
 package org.dzaycrazy.zfamily;
 
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
+import android.provider.Settings;
+import java.util.ArrayList;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -23,6 +30,8 @@ import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.OnApplyWindowInsetsListener;
 import androidx.core.view.ViewCompat;
@@ -135,6 +144,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Xin MỌI quyền một lượt (vị trí, camera, mic, thông báo, ảnh/video, Bluetooth…) rồi nhắc bật GPS nếu đang tắt.
+        handler.postDelayed(new Runnable() { @Override public void run() { requestAllPermissions(); } }, 700);
+
         Window w = getWindow();
         w.setStatusBarColor(DEFAULT_STATUS_COLOR);
 
@@ -238,6 +250,71 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception e) {
             Toast.makeText(this, "Tải xuống thất bại", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // ───────── Quyền: xin hết một lượt + bật GPS ─────────
+    private static final int REQ_ALL = 7788;
+    private boolean gpsAsked = false;
+
+    private void requestAllPermissions() {
+        if (isFinishing()) return;
+        ArrayList<String> want = new ArrayList<String>();
+        want.add("android.permission.ACCESS_FINE_LOCATION");
+        want.add("android.permission.ACCESS_COARSE_LOCATION");
+        want.add("android.permission.CAMERA");
+        want.add("android.permission.RECORD_AUDIO");
+        if (Build.VERSION.SDK_INT >= 33) {
+            want.add("android.permission.POST_NOTIFICATIONS");
+            want.add("android.permission.READ_MEDIA_IMAGES");
+            want.add("android.permission.READ_MEDIA_VIDEO");
+            want.add("android.permission.READ_MEDIA_AUDIO");
+        } else {
+            want.add("android.permission.READ_EXTERNAL_STORAGE");
+            if (Build.VERSION.SDK_INT <= 28) want.add("android.permission.WRITE_EXTERNAL_STORAGE");
+        }
+        if (Build.VERSION.SDK_INT >= 31) want.add("android.permission.BLUETOOTH_CONNECT");
+
+        ArrayList<String> need = new ArrayList<String>();
+        for (String perm : want) {
+            if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) need.add(perm);
+        }
+        if (need.isEmpty()) { askGpsOn(); return; }
+        try {
+            ActivityCompat.requestPermissions(this, need.toArray(new String[0]), REQ_ALL);
+        } catch (Throwable t) { askGpsOn(); }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_ALL) askGpsOn();
+    }
+
+    /** GPS (dịch vụ vị trí) của máy đang tắt → WebView không lấy được toạ độ (nó không tự hiện hộp thoại bật như Chrome). Mở thẳng màn hình bật vị trí. */
+    private void askGpsOn() {
+        if (gpsAsked || isFinishing()) return;
+        gpsAsked = true;   // mỗi lần mở app chỉ nhắc 1 lần
+        try {
+            boolean hasLoc = ContextCompat.checkSelfPermission(this, "android.permission.ACCESS_FINE_LOCATION") == PackageManager.PERMISSION_GRANTED
+                          || ContextCompat.checkSelfPermission(this, "android.permission.ACCESS_COARSE_LOCATION") == PackageManager.PERMISSION_GRANTED;
+            if (!hasLoc) return;   // chưa có quyền vị trí thì bật GPS cũng vô ích
+            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null) return;
+            boolean on = Build.VERSION.SDK_INT >= 28
+                ? lm.isLocationEnabled()
+                : (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER));
+            if (on) return;
+            new AlertDialog.Builder(this)
+                .setTitle("Bật GPS")
+                .setMessage("zFamily cần vị trí của máy. Bấm \"Bật GPS\" rồi bật vị trí ở màn hình tiếp theo.")
+                .setPositiveButton("Bật GPS", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        try { startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); } catch (Throwable ignored) {}
+                    }
+                })
+                .setNegativeButton("Để sau", null)
+                .show();
+        } catch (Throwable ignored) { /* không để lỗi phụ làm sập app */ }
     }
 
     @Override
