@@ -24,6 +24,7 @@ mod groupmore; // v42: ảnh nhóm · bị chặn · AI · biệt danh · nền 
 mod groups; // P3: tạo nhóm chat (+ thêm thành viên)
 mod me; // P2: hồ sơ của mình + ghi chú
 mod presence; // v38: báo trạng thái online/bận lên máy chủ
+mod privacy; // P4: Cài đặt → Riêng tư (prefs/me · prefs/set)
 mod social;
 
 type W = Weak<MainWindow>;
@@ -609,6 +610,7 @@ pub fn wire(ui: &MainWindow) {
     me::wire(ui, &core, &w);
     groups::wire(ui, &core, &w);
     groupinfo::wire(ui, &core, &w);
+    privacy::wire(ui, &core, &w);
 }
 
 // ───────────────────────────── tiện ích ─────────────────────────────

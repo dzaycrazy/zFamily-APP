@@ -15,6 +15,7 @@ mod media;
 mod model;
 mod native;
 mod picker;
+mod privacy;
 mod quote;
 mod store;
 mod slintui {
