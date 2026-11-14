@@ -1,4 +1,4 @@
-name: Build Android APK (Rust + Gradle)
+name: zFamily APK
 
 on:
   workflow_dispatch:
@@ -45,6 +45,12 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+          # `cargo ndk -P 24` (bản mới) đặt ANDROID_PLATFORM=24 → crate android-build của Slint đi tìm platforms/android-24 (không cài) rồi panic "No Android platforms found".
+          # Chỉ thẳng android.jar của nền tảng 34 qua ANDROID_JAR (được ưu tiên hơn ANDROID_PLATFORM) → không phụ thuộc cargo-ndk đặt gì.
+          JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          ls "$ANDROID_HOME/platforms" || true
+          test -f "$JAR" || { echo "Không thấy $JAR — sdkmanager không cài vào $ANDROID_HOME"; exit 1; }
+          echo "ANDROID_JAR=$JAR" >> "$GITHUB_ENV"
 
       - name: Biến môi trường cho trình biên dịch C của NDK (rustls/ring cần clang của NDK)
         run: |
