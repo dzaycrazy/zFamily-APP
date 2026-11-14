@@ -4897,6 +4897,7 @@ export component MainWindow inherits Window {
     callback dl-cancel();
     callback attach-cancel();
     callback open-downloads();
+    callback open-privacy();
     callback story-add();
     callback story-delete();
     callback story-cycle-audience();
@@ -5699,6 +5700,33 @@ export component MainWindow inherits Window {
                                 }
                             }
                             TouchArea { clicked => { root.open-downloads(); } }
+                        }
+                        // riêng tư (P4)
+                        Rectangle {
+                            height: 58px;
+                            border-radius: 29px;
+                            background: Theme.surface;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            HorizontalLayout {
+                                padding-left: 22px;
+                                padding-right: 22px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: "Riêng tư";
+                                    color: Theme.text;
+                                    font-size: 16px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: "›";
+                                    color: Theme.muted;
+                                    font-size: 22px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            TouchArea { clicked => { root.open-privacy(); } }
                         }
                         // hồ sơ của tôi
                         Rectangle {
