@@ -1,6 +1,6 @@
 # .Claude/Readme.md — bản đồ cho Claude (đọc file này TRƯỚC khi sửa app)
 
-> Cập nhật: 14/11/2026 · app **v44 (2.15.0)** · khớp máy chủ **zfamily-v49_95**.
+> Cập nhật: 14/11/2026 · app **v45 (2.16.0)** · khớp máy chủ **zfamily-v49_95**.
 > Mục đích: phiên Claude sau (hoặc người khác) đọc file này là biết **app có gì, thiếu gì, chỗ nào đã sửa, chỗ nào đừng đụng** — không phải đọc lại cả project.
 > Máy chủ là *nguồn sự thật*: `CLAUDE.md` của máy chủ dài ~800 KB, **đừng đọc hết** — chạy `grep -n "^## v49" CLAUDE.md` rồi chỉ đọc mục liên quan.
 
@@ -32,6 +32,21 @@ Nguyên tắc: **việc nặng / chạy liên tục / đụng bộ nhớ → Rus
 - Không `console`/in log chứa token. Lỗi trả người dùng bằng câu tiếng Việt từ `ApiErr::text()`.
 
 ## 4. TRẠNG THÁI SỬA
+
+### 4a000000. SỬA LỖI BUILD v45 — 14/11/2026 · Kotlin: chú thích lồng nhau
+Lỗi CI `MainActivity.kt: Expecting a top level declaration / Unresolved reference: nativeOnPicked…` do KDoc của `pick()` chứa `"image/*"` và `"*/*"`. Kotlin cho phép chú thích **lồng nhau** nên chuỗi `/*` bên trong chú thích mở thêm một tầng, `*/` đóng nhầm → nuốt mất đầu hàm `pick()`. Đã đổi sang chú thích `//`. **Đừng viết MIME dạng `image/*` trong `/** … */` ở file `.kt`** (Java thì không sao).
+| Việc | File |
+|---|---|
+| Thay KDoc của `pick()` bằng chú thích `//` không chứa `/*` | `android/app/src/main/kotlin/org/dzaycrazy/zfamily/MainActivity.kt` |
+
+### 4a00000. ĐÃ SỬA ở v45 (2.16.0) — 14/11/2026 · P4 phần 1: Cài đặt → Riêng tư
+Máy chủ giữ nguyên **zfamily-v49_95**. Kế hoạch 20 phần của P3 vẫn để lại **13 · 14 · 16 · 17 · 20** (xem 4a0000) — v45 sang P4 (mục 6 lộ trình).
+| Việc | File |
+|---|---|
+| Tab Cài đặt có hàng **Riêng tư** → bảng 7 dòng, chạm 1 dòng = đổi rồi mở lại: Hiện trạng thái hoạt động · Báo "Đã xem" · Báo "đang soạn tin" · Ai được nhắn tin (Mọi người ↔ Chỉ bạn bè) · Ai được gọi (Mọi người → Chỉ bạn bè → Không ai) · Hiện khi người khác tìm/gợi ý · Nhận lời mời kết bạn. Đọc `GET /api/prefs/me`, đổi `POST /api/prefs/set {key,value}`; lỗi → toast câu của máy chủ + mở lại bảng với giá trị cũ. Quyền do MÁY CHỦ chốt (`showSeen/showTyping` ở `chat-manage.js`, `allowMessages` ở `chat.js`, `allowCalls` ở `call.js`, `findable/allowRequests` ở `friends.js`, `showActivity` ở `presence.js`) — app chỉ hiện + đổi | `src/privacy.rs` (MỚI, std-only, 7 test), `src/app/privacy.rs` (MỚI), `src/app/social.rs` (`sheet_ctx = "prv"`), `src/app.rs`, `src/lib.rs`, `ui/app.slint` (`open-privacy` + 1 hàng) |
+**CHƯA chạy:** `cargo check --lib` · `app.slint` · test `privacy.rs` (môi trường soạn bản này không có `cargo`/`rustc`) — chạy `cargo check --lib` rồi `cd dev/harness && ZF_TEST_DIR=/tmp/zf-test cargo test` (harness đã thêm `privacy`).
+**P4 còn lại:** mức thông báo theo loại (`nt_<loại>`: Báo/Im lặng/Tắt) · danh sách chặn (`friends/blocked`) · phiên & thiết bị (`account/sessions*`, `logout-others`) · sao lưu tin (`prefs/export*`).
+**Đa ngôn ngữ: KHÔNG làm ở app** (chủ dự án chốt 14/11/2026) — máy chủ lo ngôn ngữ hiển thị (`Languages/*.json`); app chỉ render phần được giao, KHÔNG viết `tr()` / nạp JSON ngôn ngữ.
 
 ### 4a0000. ĐÃ SỬA ở v44 (2.15.0) — 14/11/2026 · P3 các phần DỄ của 11–20: 11 · 12 · 15 · 18 · 19 (+ nền cho 13/14/16/17)
 **Kế hoạch 20 phần** — XONG 1–10 (v43) + **11 · 12 · 15 · 18 · 19 (v44)** · CÒN: @ nhắc tên: chọn (13) + tô màu/gửi (14) · Markdown: vẽ trong bong bóng (16) + khối code/liên kết bấm được (17) · kiểm thử tổng + tài liệu (20).
@@ -152,8 +167,8 @@ Tự sinh danh sách thô bằng `tools/route-diff.js` (13/11/2026: máy chủ 1
 | AI | ✅ (UI) | chọn mô hình/mức nỗ lực, prompt tuỳ chỉnh, "AI viết" | `admin/ai-config` (chỉ owner) |
 | Gọi 1-1 | ✅ | thoại/video, nhận/từ chối, chuông | giữ cuộc gọi khi reload (`call/resume|suspend|active`) — ít cần với app |
 | **Gọi nhóm** | ❌ | | `call/group/*` (mesh WebRTC — làm trong `call.ts`) |
-| Cài đặt / riêng tư | ❌ | sáng/tối, đăng xuất | riêng tư do máy chủ chốt (`prefs/*`: ai thấy hoạt động/đã xem/đang nhập, ai nhắn/gọi/tìm), phiên & thiết bị (`account/sessions*`, `logout-others`), sao lưu tin (`prefs/export*`) |
-| Đa ngôn ngữ | ❌ | giao diện tiếng Việt cứng (0 `@tr`) | nạp `Languages/vi|en|ja.json` của máy chủ |
+| Cài đặt / riêng tư | 🟡 | sáng/tối, đăng xuất, **v45: Riêng tư** (7 công tắc `prefs/me|set`) | mức thông báo theo loại (`nt_*`), phiên & thiết bị (`account/sessions*`, `logout-others`), sao lưu tin (`prefs/export*`) |
+| Đa ngôn ngữ | — (máy chủ lo) | app chỉ render; chữ tiếng Việt cứng giữ nguyên | KHÔNG làm ở app — chủ dự án chốt: ngôn ngữ do máy chủ quyết định và lo phần hiển thị |
 | Thông báo đẩy khi app đóng | ❌ | | máy chủ chưa có push; cần quyết định FCM hay giữ SSE bằng foreground service |
 | Owner/Admin | ❌ | | `official/announce`, `admin/backup|storage`, `owner/uptimes` — làm **cuối** (chỉ owner dùng) |
 
@@ -163,7 +178,7 @@ Route cố ý KHÔNG làm cho app: `upload-image|file|video` (bản JSON base64 
 1. **P1 — nền tảng trạng thái** *(đã xong lõi ở v38)*: chọn tay trạng thái, huy hiệu ✓, thẻ zFamily chính thức.
 2. **P2 — Hồ sơ của mình + Ghi chú (Status)** *(xong ở v39, trừ nhạc + cảm xúc ghi chú người khác; v40: chặn hẳn 280 ký tự)*.
 3. **P3 — Chat nâng cao** *(đang làm: XONG tạo nhóm v40 + panel Thông tin nhóm v41 + phần còn lại của panel v42)*: còn trích dẫn story/ghi chú, @, markdown, tải tệp, chia khối >90 MB, panel cho chat 1-1 (mục 4a00).
-4. **P4 — Cài đặt & riêng tư**: `prefs`, danh sách chặn, phiên/thiết bị, sao lưu, đa ngôn ngữ (Rust `tr()` đọc JSON máy chủ).
+4. **P4 — Cài đặt & riêng tư**: `prefs`, danh sách chặn, phiên/thiết bị, sao lưu. (Đa ngôn ngữ: máy chủ lo, app không làm.)
 5. **P5 — Gọi nhóm + Vị trí + Thiệp + Thú cưng**.
 6. **P6 — Bảo mật & hiện diện nền**: vân tay (Kotlin Credential Manager), đăng ký tài khoản, thông báo đẩy.
 7. **P7 — Owner/Admin**.
@@ -183,6 +198,7 @@ Mỗi giai đoạn: viết Rust trước (logic + API), Slint sau (màn hình), 
 - CHƯA thử trên máy thật: trạng thái Bận↔Trực tuyến khi chuyển app / khoá màn hình / nhận cuộc gọi (CallActivity là Activity riêng ⇒ lúc đang gọi sẽ hiện Bận — chủ ý).
 
 ## 9. Nhật ký
+- **14/11/2026 · v45** — P4 phần 1: Cài đặt → Riêng tư (`privacy.rs` + `app/privacy.rs`, route `prefs/me|set`); phiên bản 2.16.0 (version_code 13). `cargo check`/Slint/test CHƯA chạy (không có cargo) — chạy `cargo check --lib` trước tiên.
 - **14/11/2026 · v44** — P3 các phần dễ của 11–20: trích dẫn trả lời Story/Ghi chú (`quote.rs`) · bộ phân tích markdown (`md.rs`) · cài đặt tải Wi-Fi/trần dung lượng (`dlpolicy.rs`, Java `net_type`) · nút Tải trong khung xem ảnh; phiên bản 2.15.0 (version_code 12). Test std-only 32 ca qua; `cargo check` + Slint + APK CHƯA chạy (không có mạng cho cargo) — chạy `cargo check --lib` trước tiên.
 - **14/11/2026 · v43** — P3: tải tệp về app (`downloads.rs`, `app/dl.rs`) + xuất ra Tải xuống + trang Tệp đã tải + upload chia khối > 90 MB (`chunkup.rs`, `app/chunk.rs`); Java `ZfFiles`; phiên bản 2.14.0 (version_code 11). `cargo check` + 29 test harness qua; APK CHƯA build.
 - **13/11/2026 · v42** — P3 mục 2 (nốt): `app/groupmore.rs` + mở rộng `GroupInfoPage` (ảnh nhóm, người bị chặn + gỡ chặn, AI trong nhóm, biệt danh, nền chat, tin tự huỷ, tắt thông báo, ghim tin, báo cáo); ghim ở menu giữ tin; nền màu vẽ trong khung chat; tắt thông báo chặn cả thông báo hệ thống của app; phiên bản 2.13.0 (version_code 10). **CHƯA biên dịch** (môi trường soạn không có cargo/rustc/slint-compiler, không có mạng) — chỉ rà tay + `node tools/route-diff.js`. Chạy `cargo check --lib` trước tiên.
