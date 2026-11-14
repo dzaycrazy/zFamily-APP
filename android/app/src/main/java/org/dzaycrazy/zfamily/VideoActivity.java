@@ -65,4 +65,4 @@ public class VideoActivity extends Activity {
         super.onPause();
         if (vv != null) vv.pause();
     }
-    }
+}
