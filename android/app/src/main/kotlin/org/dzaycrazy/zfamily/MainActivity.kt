@@ -59,7 +59,8 @@ class MainActivity : NativeActivity() {
     /** (đường tệp đã chép[], tên gốc[], lỗi — rỗng nếu ổn; huỷ chọn = mảng rỗng + lỗi rỗng) */
     external fun nativeOnPicked(paths: Array<String>, names: Array<String>, error: String)
 
-    /** mimes: ["image/*","video/*"] hoặc ["*/*"]. Gọi từ luồng bất kỳ của Rust qua JNI. */
+    // mimes: ảnh + video hoặc mọi loại tệp (xem native.rs). Gọi từ luồng bất kỳ của Rust qua JNI.
+    // Lưu ý: KHÔNG ghi chuỗi "/" + "*" trong chú thích — Kotlin cho phép chú thích lồng nhau nên sẽ nuốt mất code bên dưới.
     fun pick(mimes: Array<String>, multiple: Boolean) {
         runOnUiThread {
             try {
