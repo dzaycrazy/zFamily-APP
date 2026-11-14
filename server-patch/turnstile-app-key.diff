@@ -1,0 +1,35 @@
+--- a/Server/Login/turnstile.js	2026-11-08 12:16:43.668498194 +0000
++++ b/Server/Login/turnstile.js	2026-11-08 12:16:43.677166552 +0000
+@@ -10,6 +10,7 @@
+ // Dùng ở: login.js (POST /api/login) và Server/Auth/auth.js (POST /api/register) qua gate(req, res, token).
+ // Token chỉ dùng được 1 LẦN → client phải reset widget sau mỗi lần gửi (xem login-form.js / register-form.js).
+ const https = require("https");
++const crypto = require("crypto");
+ 
+ const VERIFY_HOST = "challenges.cloudflare.com";
+ const VERIFY_PATH = "/turnstile/v0/siteverify";
+@@ -25,6 +26,16 @@
+ function secretKey() { return String(process.env.TURNSTILE_SECRET_KEY || "").trim(); }
+ function enabled() { return !!(siteKey() && secretKey()); }
+ 
++// zFamily APP (Rust native) không vẽ được ô Cloudflare → cho qua khi header X-ZF-App khớp biến môi trường ZF_APP_KEY.
++// Chưa đặt ZF_APP_KEY (hoặc ngắn hơn 16 ký tự) → TẮT hoàn toàn, hành vi y như cũ. So khớp hằng-thời-gian.
++// Lưu ý: khoá nằm trong APK nên ai bóc APK ra đều lấy được — nó chỉ bỏ ô captcha; giới hạn thử sai theo IP/tài khoản ở login.js vẫn áp dụng.
++function appKeyOk(req) {
++    const want = String(process.env.ZF_APP_KEY || "");
++    const got = String((req && req.headers && req.headers["x-zf-app"]) || "");
++    if (want.length < 16 || got.length !== want.length) return false;
++    try { return crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want)); } catch { return false; }
++}
++
+ // Hỏi Cloudflare token có hợp lệ không. KHÔNG bao giờ reject — lỗi mạng/timeout coi như KHÔNG hợp lệ (fail-closed).
+ function verify(token, ip) {
+     return new Promise(resolve => {
+@@ -59,6 +70,7 @@
+ // false = ĐÃ tự trả 403 JSON { ok:false, code:"captchaRequired"|"captchaFailed" } → nơi gọi chỉ việc `return`
+ async function gate(req, res, token) {
+     if (!enabled()) return true;
++    if (appKeyOk(req)) return true; // app native — xem appKeyOk()
+     token = typeof token === "string" ? token : "";
+     let code = "";
+     if (!token || token.length > TOKEN_MAX) code = "captchaRequired";
