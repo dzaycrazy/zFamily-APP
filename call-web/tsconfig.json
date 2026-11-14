@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "ESNext",
+    "moduleDetection": "legacy",
+    "lib": ["ES2019", "DOM"],
+    "strict": true,
+    "noImplicitAny": true,
+    "noUnusedLocals": true,
+    "rootDir": "src",
+    "outDir": "../android/app/src/main/assets/call"
+  },
+  "files": ["src/call.ts"]
+}
