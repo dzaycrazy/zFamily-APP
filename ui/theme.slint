@@ -1,0 +1,16 @@
+// Màu dùng chung (tách ra để extras.slint và app.slint cùng nhập được, không vòng lặp nhập)
+export global Theme {
+    in-out property <bool> dark: true;
+    out property <color> bg: dark ? #020202 : #f6f6f6;
+    out property <color> surface: dark ? #0d0d0d : #ffffff;
+    out property <color> card: dark ? #111111 : #ffffff;
+    out property <color> line: dark ? #ffffff1a : #0000001a;
+    out property <color> text: dark ? #f5f5f5 : #0a0a0a;
+    out property <color> sub: dark ? #b8b8b8 : #404040;
+    out property <color> muted: dark ? #858585 : #737373;
+    out property <color> accent: dark ? #f5f5f5 : #0a0a0a;
+    out property <color> on-accent: dark ? #020202 : #ffffff;
+    out property <color> bubble-in: dark ? #1a1a1a : #ececec;
+    out property <color> danger: #ff5a5f;
+    out property <color> online: #31c48d;
+}
