@@ -23,6 +23,8 @@ mod dlpolicy; // v44: luật tải theo cài đặt (chỉ Wi-Fi · trần dung 
 mod quote; // v44: chữ khung trích dẫn trả lời Story / Ghi chú — test nằm trong file
 #[path = "../../../src/md.rs"]
 mod md; // v44: bộ phân tích markdown kiểu Discord — test nằm trong file
+#[path = "../../../src/privacy.rs"]
+mod privacy; // v45: luật bật/tắt/xoay vòng + chữ của bảng Riêng tư — test nằm trong file
 
 fn main() {}
 
