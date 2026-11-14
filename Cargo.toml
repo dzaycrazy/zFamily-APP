@@ -1,6 +1,6 @@
 [package]
 name = "zfamily"
-version = "2.15.0"
+version = "2.16.0"
 edition = "2021"
 description = "zFamily — app native viết bằng Rust + Slint, chỉ nói chuyện với máy chủ qua HTTPS"
 license = "UNLICENSED"
@@ -46,8 +46,8 @@ package = "org.dzaycrazy.zfamily"
 apk_name = "zFamily"
 build_targets = ["aarch64-linux-android"]
 resources = "android_res"
-version_code = 12
-version_name = "2.15.0"
+version_code = 13
+version_name = "2.16.0"
 
 [package.metadata.android.sdk]
 min_sdk_version = 24

@@ -5,6 +5,14 @@ logic là Rust, và app chỉ nói chuyện với máy chủ qua **HTTPS** (REST
 
 > **Cho Claude / người tiếp quản:** đọc `.Claude/Readme.md` trước — ghi rõ chỗ đã sửa, chỗ không nên sửa, ma trận tính năng so với máy chủ và lộ trình.
 
+## v45 (2.16.0) — P4 (phần 1): Cài đặt → Riêng tư
+Máy chủ giữ nguyên **zfamily-v49_95**. Tab **Cài đặt** có hàng **Riêng tư** → bảng 7 dòng, chạm 1 dòng = đổi (máy chủ chốt quyền, app chỉ hiện + đổi; lỗi máy chủ hiện nguyên văn):
+- **Hiện trạng thái hoạt động** · **Báo "Đã xem"** · **Báo "đang soạn tin"** · **Hiện khi người khác tìm / gợi ý** · **Nhận lời mời kết bạn** (bật/tắt)
+- **Ai được nhắn tin** (Mọi người ↔ Chỉ bạn bè) · **Ai được gọi cho tôi** (Mọi người → Chỉ bạn bè → Không ai)
+- Code: `src/privacy.rs` (MỚI, luật + chữ, thuần `std`, 7 test) · `src/app/privacy.rs` (MỚI, gọi `GET /api/prefs/me` + `POST /api/prefs/set`) · `social.rs` (`sheet_ctx = "prv"`) · `ui/app.slint` (`open-privacy` + 1 hàng).
+- Vẫn để lại (P3): @ chọn người (13), @ tô màu/gửi (14), Markdown vẽ trong bong bóng (16–17), kiểm thử tổng + tài liệu (20).
+- **CHƯA biên dịch**: môi trường soạn bản này không có `cargo`/`rustc` → mới rà tay. Chạy `cargo check --lib` trước tiên; lỗi nhỏ có thể còn — gửi log là sửa.
+
 ## v42 (2.13.0) — P3 (mục 2, nốt): panel Thông tin nhóm đủ bộ
 Máy chủ giữ nguyên **zfamily-v49_95** (không cần đổi gì bên máy chủ). Mọi tính năng dưới đây nằm trong panel Thông tin nhóm (chạm avatar/tên ở đầu khung chat nhóm); quyền do máy chủ quyết, app chỉ ẩn nút và hiện nguyên văn lỗi của máy chủ.
 - **Ảnh nhóm**: nút *Đổi ảnh* (chủ/phó nhóm, hoặc mọi người nếu `editInfo = all`) → chọn ảnh → app cắt giữa 256×256, nén JPEG (PNG nếu có nền trong suốt; GIF giữ nguyên ≤ 2 MB) → `conv/avatar` (data URL). *Xoá ảnh nhóm* nằm trong cùng bảng chọn.
