@@ -143,4 +143,4 @@ pub(super) fn upload(core: &C, path: &Path, k: &str, name: &str, mime: &str, len
             }
         }
     }
-                                     }
+}

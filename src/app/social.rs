@@ -1361,6 +1361,9 @@ fn handle_sheet(core: &C, w: &W, ui: &MainWindow, ctx: String, key: String) {
     if key == "cancel" {
         return;
     }
+    if ctx == "prv" {
+        return super::privacy::on_sheet(core, w, &key); // P4: Cài đặt → Riêng tư
+    }
     if ctx == "dls" {
         return super::dl::on_settings_sheet(core, w, &key); // v44: Cài đặt tải xuống (chỉ Wi-Fi · trần dung lượng)
     }
