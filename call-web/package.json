@@ -1,0 +1,13 @@
+{
+  "name": "zfamily-call-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Màn gọi thoại/video WebRTC của app zFamily (TypeScript → android/app/src/main/assets/call/call.js)",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node test/call-engine.test.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}
