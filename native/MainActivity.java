@@ -218,6 +218,8 @@ public class MainActivity extends BridgeActivity {
         // Cầu nối cho trang web (chỉ 2 hàm giao diện, không lộ gì khác)
         WebView wv = getBridge().getWebView();
         wv.addJavascriptInterface(new ZFNative(), "ZFNative");
+        // GIF / hình dán từ bàn phím (Gboard…): ZFWebView khai báo loại ảnh nhận được + gắn cầu nối ZFKeyboard (cùng lúc với ZFNative → cùng 1 lần tải lại nếu trễ)
+        if (wv instanceof ZFWebView) ((ZFWebView) wv).install();
 
         // Vân tay / passkey (WebAuthn): WebView Android MẶC ĐỊNH TẮT → trang không thấy window.PublicKeyCredential nên web báo
         // "cần HTTPS hoặc localhost" dù đang là HTTPS. Bật bằng androidx.webkit (≥1.12) + Credential Manager.
