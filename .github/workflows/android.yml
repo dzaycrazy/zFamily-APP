@@ -125,6 +125,10 @@ jobs:
           cp native/MainActivity.java "$d/MainActivity.java"
           cp native/SplashOverlay.java "$d/SplashOverlay.java"      # màn hình mở app có hiệu ứng logo
           cp native/Endpoint.java "$d/Endpoint.java"                # địa chỉ máy chủ (ở dạng rối) dùng để chặn gửi cookie nhầm chỗ
+          cp native/ZFWebView.java "$d/ZFWebView.java"              # WebView cho Gboard gửi GIF / hình dán vào ô nhập
+          l="android/app/src/main/res/layout"
+          mkdir -p "$l"
+          cp native/bridge_layout_main.xml "$l/bridge_layout_main.xml"   # ghi đè layout của Capacitor để dùng ZFWebView
           r="android/app/src/main/res/drawable-nodpi"
           mkdir -p "$r"
           cp native/splash_z.png "$r/splash_z.png"                  # logo mèo + Z (ảnh màu) dùng cho splash
@@ -134,6 +138,8 @@ jobs:
           grep -n "ZFNative" "$d/MainActivity.java"
           grep -n "class SplashOverlay" "$d/SplashOverlay.java"
           grep -n "class Endpoint" "$d/Endpoint.java"
+          grep -n "class ZFWebView" "$d/ZFWebView.java"
+          grep -n "ZFWebView" "$l/bridge_layout_main.xml"
 
       - name: Đặt số phiên bản app (versionName = "version" trong package.json, versionCode = số lần chạy workflow)
         run: |
