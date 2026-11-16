@@ -17,6 +17,7 @@ Push tag dạng `v1.0.2` thì APK còn được đính vào **Releases** (có s�
 | Màn hình mở app (logo → sóng gradient tràn màn → chữ zFamily → mảng gradient trượt xuống) | `native/SplashOverlay.java` (chữ, màu, cỡ, nhịp, `SPEED` — khối "chỉnh ở đây" ở đầu file) |
 | Chữ Z trong splash | thay `native/splash_z.png` (mặt nạ trắng, nền trong suốt; hiện tại cắt từ `assets/icon-only.png`). Thiếu file thì splash tự vẽ chữ z bằng font |
 | Tính năng native (ẩn thanh trạng thái, tai thỏ, tải tệp) | `native/MainActivity.java` |
+| GIF / hình dán từ bàn phím | `native/ZFWebView.java` + `native/bridge_layout_main.xml` |
 
 ## Tính năng
 - **Ẩn thanh trạng thái / tai thỏ**: bật trong zFamily → Cài đặt → Điện thoại (cầu nối `window.ZFNative`).
@@ -26,6 +27,7 @@ Push tag dạng `v1.0.2` thì APK còn được đính vào **Releases** (có s�
 - **Chống lặp tải liên tục**: nếu máy chủ trả lỗi HTTP (502/503…) khiến app bị đẩy về trang này ngay sau khi mở, trang chờ giãn dần 8→15→30→60 giây thay vì tự mở lại ngay (trước đây gây vòng lặp "Đã kết nối → Đang mở → …").
 - **Splash mở app**: nền tối → logo mèo + Z (ô bo góc gradient trắng→xám→đen) hiện dần → phồng nhẹ → sóng gradient tràn kín màn → logo thu nhỏ, trượt sang trái → "Family" hiện từng ký tự cạnh logo → giữ tới khi trang web tải xong (tối thiểu ~5,3 giây, tối đa 9 giây) → mảng gradient (mép võng + dải sáng) trượt xuống, chữ kéo vệt mờ theo → lộ trang. Từ lúc lộ trang trở đi là do web/server lo. Đổi nhanh/chậm: `SPEED` trong `SplashOverlay.java`.
 - **Gõ tiếng Việt / chữ có dấu**: `MainActivity.java` không còn đụng cửa sổ / chèn JS liên tục khi đang gõ (làm bộ gõ Telex/VNI bị khởi động lại), và có `IME_SHIM` chặn script trang ghi đè `value` giữa lúc đang soạn chữ. Muốn bỏ lưới an toàn này: xoá dòng `wv.evaluateJavascript(IME_SHIM, null);`.
+- **GIF / hình dán từ bàn phím (Gboard…)**: `ZFWebView` khai báo loại ảnh ô nhập nhận được nên nút Hình dán / GIF của bàn phím sáng lên (trước đó báo "Ứng dụng này không hỗ trợ Hình dán ở đây"). Ảnh bàn phím gửi được đọc (tối đa 12 MB) rồi chuyển cho web qua `ChatKb.fromNative(...)`. Cần server từ v50.57 trở lên.
 - **Chữ ký cố định** (`native/debug.keystore`, khoá debug công khai): các bản build cài đè lên nhau được. Lần đầu sau khi đổi sang bản này phải **gỡ bản cũ** một lần (vì bản cũ ký bằng khoá ngẫu nhiên của CI).
 - Cache Gradle, tên APK `zFamily-v<version>-build<số>.apk`, tự huỷ lần chạy cũ khi chạy trùng.
 
