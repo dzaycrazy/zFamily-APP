@@ -5,6 +5,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.AttributeSet;
 import android.util.Base64;
+import android.util.Log;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.webkit.JavascriptInterface;
@@ -35,7 +36,9 @@ import java.util.concurrent.Executors;
  */
 public class ZFWebView extends CapacitorWebView {
 
-    private static final String[] MIMES = {"image/gif", "image/png", "image/webp", "image/jpeg", "image/avif", "image/bmp"};
+    // "image/*" + "image/webp.wasticker" (bộ hình dán kiểu WhatsApp) để bàn phím KHÔNG lọc mất hình dán lạ; web tự nhận dạng lại bằng byte đầu.
+    private static final String[] MIMES = {"image/gif", "image/png", "image/webp", "image/webp.wasticker", "image/jpeg", "image/avif", "image/bmp", "image/heic", "image/*"};
+    private static final String TAG = "ZFKeyboard";
     private static final int MAX_BYTES = 12 * 1024 * 1024;   // khớp NATIVE_MAX ở chat-keyboard.js
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
@@ -66,33 +69,46 @@ public class ZFWebView extends CapacitorWebView {
     }
 
     private boolean onKeyboardContent(final InputContentInfoCompat info, int flags) {
+        boolean needRelease = false;
         if (Build.VERSION.SDK_INT >= 25 && (flags & InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0) {
-            try { info.requestPermission(); } catch (Exception e) { return false; }
+            try { info.requestPermission(); needRelease = true; }
+            catch (Exception e) { Log.w(TAG, "requestPermission lỗi", e); fail("perm"); return false; }
         }
         String m = null;
         try { m = info.getDescription().getMimeType(0); } catch (Exception ignored) {}
         final String mime = m != null ? m : "image/gif";
+        final boolean release = needRelease;
         io.execute(new Runnable() {
             @Override public void run() {
                 try {
                     byte[] bytes = readLimited(info);
                     if (bytes == null) {
-                        post(new Runnable() { @Override public void run() {
-                            evaluateJavascript("window.fxToast&&fxToast(T('chat.kb.tooBig'))", null);
-                        }});
-                    } else if (bytes.length > 0) {
+                        fail("big");
+                    } else if (bytes.length == 0) {
+                        Log.w(TAG, "nội dung rỗng: " + info.getContentUri());
+                        fail("empty");
+                    } else {
+                        // web nhận dạng lại định dạng bằng byte đầu → mime ở đây (kể cả image/webp.wasticker) chỉ là gợi ý
                         final String js = "window.ChatKb&&ChatKb.fromNative(" + JSONObject.quote(mime) + ",\"\","
                                 + JSONObject.quote(Base64.encodeToString(bytes, Base64.NO_WRAP)) + ")";
                         post(new Runnable() { @Override public void run() { evaluateJavascript(js, null); } });
                     }
-                } catch (Throwable ignored) {
-                    // không đọc được → web không nhận gì, người dùng thử lại
+                } catch (Throwable t) {
+                    Log.w(TAG, "không đọc được ảnh từ bàn phím: " + info.getContentUri(), t);
+                    fail("read");
                 } finally {
-                    try { info.releasePermission(); } catch (Throwable ignored) {}
+                    if (release) { try { info.releasePermission(); } catch (Throwable ignored) {} }
                 }
             }
         });
         return true;
+    }
+
+    /** Báo lỗi cho web để người dùng thấy thông báo (trước đây mọi lỗi đều im lặng → "bấm sticker mà không có gì xảy ra"). */
+    private void fail(final String code) {
+        post(new Runnable() { @Override public void run() {
+            evaluateJavascript("window.ChatKb&&ChatKb.nativeFail&&ChatKb.nativeFail(" + JSONObject.quote(code) + ")", null);
+        }});
     }
 
     /** Đọc tối đa MAX_BYTES. Trả null nếu quá lớn (không nạp cả file khổng lồ vào RAM). */
