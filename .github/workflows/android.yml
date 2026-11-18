@@ -2,8 +2,19 @@ name: zFamily APK
 
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "Kênh phát hành → hậu tố phiên bản (alpha = thử nghiệm sớm, beta = thử nghiệm rộng, rc = sắp chính thức, stable = bản chính thức, không hậu tố)"
+        type: choice
+        options: [alpha, beta, rc, stable]
+        default: alpha
+      version:
+        description: "Số phiên bản, vd 1.0.17 (để trống = lấy từ package.json)"
+        type: string
+        required: false
+        default: ""
   push:
-    tags: ["v*"]
+    tags: ["v*"]      # push tag v1.0.17-beta → APK đúng tên phiên bản đó (tag không hậu tố = bản chính thức)
 
 permissions:
   contents: write   # để đính APK vào GitHub Release khi push tag v*
@@ -95,6 +106,7 @@ jobs:
               '<uses-permission android:name="android.permission.WAKE_LOCK"/>',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>',                    # dịch vụ giữ app chạy nền 5 phút (Android 14+ bắt buộc khai báo loại)
               '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>',                                # tai nghe / loa Bluetooth (Android 12+)
               '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>',
               '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>',
@@ -114,9 +126,27 @@ jobs:
               """
           s = s.replace("<application", block + "\n    <application", 1)
           s = s.replace("</activity>", link + "</activity>", 1)
+
+          # Chạy nền 5 phút sau khi thoát app: dịch vụ foreground (thông báo im lặng) + bộ nhận báo thức hết giờ. Code ở native/BgKeepAlive.java.
+          bg = """
+              <service
+                  android:name="org.dzaycrazy.zfamily.KeepAliveService"
+                  android:exported="false"
+                  android:foregroundServiceType="specialUse">
+                  <property
+                      android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                      android:value="Giu zFamily chay nen toi da 5 phut sau khi thoat de mo lai nhanh, roi tu dong"/>
+              </service>
+              <receiver
+                  android:name="org.dzaycrazy.zfamily.KeepAliveReceiver"
+                  android:exported="false"/>
+          """
+          if "KeepAliveService" not in s:
+              s = s.replace("</application>", bg + "</application>", 1)
           open(p, "w", encoding="utf-8").write(s)
           PY
           cat android/app/src/main/AndroidManifest.xml
+          grep -q "KeepAliveService" android/app/src/main/AndroidManifest.xml || { echo "::error::Manifest thiếu KeepAliveService"; exit 1; }
 
       - name: Ẩn tai thỏ / thanh trạng thái + tải tệp (ZFNative) + splash động
         run: |
@@ -126,6 +156,10 @@ jobs:
           cp native/SplashOverlay.java "$d/SplashOverlay.java"      # màn hình mở app có hiệu ứng logo
           cp native/Endpoint.java "$d/Endpoint.java"                # địa chỉ máy chủ (ở dạng rối) dùng để chặn gửi cookie nhầm chỗ
           cp native/ZFWebView.java "$d/ZFWebView.java"              # WebView cho Gboard gửi GIF / hình dán vào ô nhập
+          cp native/ZFMediaSaver.java "$d/ZFMediaSaver.java"        # tab Camera: tự lưu ảnh / video vào thư viện máy
+          cp native/BgKeepAlive.java "$d/BgKeepAlive.java"          # chạy nền 5 phút sau khi thoát app, hết giờ tự đóng hẳn
+          cp native/KeepAliveService.java "$d/KeepAliveService.java"
+          cp native/KeepAliveReceiver.java "$d/KeepAliveReceiver.java"
           l="android/app/src/main/res/layout"
           mkdir -p "$l"
           cp native/bridge_layout_main.xml "$l/bridge_layout_main.xml"   # ghi đè layout của Capacitor để dùng ZFWebView
@@ -139,16 +173,35 @@ jobs:
           grep -n "class SplashOverlay" "$d/SplashOverlay.java"
           grep -n "class Endpoint" "$d/Endpoint.java"
           grep -n "class ZFWebView" "$d/ZFWebView.java"
+          grep -n "class ZFMediaSaver" "$d/ZFMediaSaver.java"
+          grep -n "class BgKeepAlive" "$d/BgKeepAlive.java"
+          grep -n "class KeepAliveService" "$d/KeepAliveService.java"
+          grep -n "class KeepAliveReceiver" "$d/KeepAliveReceiver.java"
           grep -n "ZFWebView" "$l/bridge_layout_main.xml"
 
-      - name: Đặt số phiên bản app (versionName = "version" trong package.json, versionCode = số lần chạy workflow)
+      - name: Đặt số phiên bản app (VD 1.0.17-alpha / 1.0.17-beta; versionCode = số lần chạy workflow)
+        env:
+          IN_VERSION: ${{ inputs.version }}
+          IN_CHANNEL: ${{ inputs.channel }}
         run: |
-          VN=$(node -p "require('./package.json').version")
+          # Chạy từ tag (v1.0.17-beta) → lấy đúng tên tag. Chạy thủ công → số phiên bản (ô nhập hoặc package.json) + kênh chọn ở ô "channel".
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VN="${GITHUB_REF_NAME#v}"
+          else
+            BASE="${IN_VERSION:-$(node -p "require('./package.json').version")}"
+            BASE="${BASE#v}"; BASE="${BASE%%-*}"          # bỏ hậu tố cũ nếu có
+            CH="${IN_CHANNEL:-alpha}"
+            if [ "$CH" = "stable" ]; then VN="$BASE"; else VN="$BASE-$CH"; fi
+          fi
+          if ! echo "$VN" | grep -Eq '^[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Số phiên bản không hợp lệ: '$VN' (đúng dạng: 1.0.17 hoặc 1.0.17-beta)"; exit 1
+          fi
           VC=${{ github.run_number }}
           f=android/app/build.gradle
           sed -i -E "s/versionCode [0-9]+/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"$VN\"/" "$f"
           grep -nE "versionCode|versionName" "$f"
           echo "VN=$VN" >> "$GITHUB_ENV"
+          echo "### Phiên bản app: v$VN (build ${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dùng chữ ký CỐ ĐỊNH (cài đè bản cũ được, không báo xung đột chữ ký)
         run: |
@@ -173,4 +226,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.apk
+          prerelease: ${{ contains(env.VN, '-') }}     # có hậu tố (alpha/beta/rc) → đánh dấu "Pre-release"
           generate_release_notes: true
