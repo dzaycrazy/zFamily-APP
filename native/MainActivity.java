@@ -2,6 +2,7 @@ package org.dzaycrazy.zfamily;
 
 import android.app.AlertDialog;
 import android.app.DownloadManager;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -26,6 +27,7 @@ import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
@@ -43,10 +45,12 @@ import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 /**
  * zFamily — ẩn thanh trạng thái (giờ, pin, sóng) + cho nội dung tràn vào vùng tai thỏ.
  * Web (Cài đặt → Điện thoại) gọi qua cầu nối:  window.ZFNative.setFullscreen(bool)  và  window.ZFNative.setStatusBarColor("#rrggbb" | "").
+ * Chạy nền 5 phút sau khi thoát app (BgKeepAlive / KeepAliveService), tự lưu ảnh / video vào thư viện máy (ZFMediaSaver).
  * File này được CI chép đè lên android/app/src/main/java/org/dzaycrazy/zfamily/MainActivity.java (xem .github/workflows/android.yml).
  */
 public class MainActivity extends BridgeActivity {
@@ -87,6 +91,12 @@ public class MainActivity extends BridgeActivity {
     private boolean reloadedOnce = false;
     private boolean webAuthnOn = false;         // WebView đã được bật WebAuthn (vân tay / passkey)
     private SplashOverlay splash;               // màn hình mở app có hiệu ứng (logo reveal)
+    private ZFMediaSaver saver;                 // ghi ảnh / video web gửi sang vào thư viện máy
+    private boolean forceFinish = false;        // true = finish() là đóng thật (hết 5 phút chạy nền); false = "thoát app" chỉ đưa về nền
+    private volatile boolean rendererGone = false;   // tiến trình render của WebView đã chết (hệ thống thu hồi / sập) → phải dựng lại Activity
+    private final Runnable trimTask = new Runnable() {
+        @Override public void run() { if (!BgKeepAlive.isVisible()) clearWebCache(); }
+    };
 
     // JS chèn vào trang web (chạy lặp, có cờ chống chèn trùng): bắt requestFullscreen + theme-color → gọi ZFNative
     private static final String SHIM =
@@ -220,6 +230,21 @@ public class MainActivity extends BridgeActivity {
         wv.addJavascriptInterface(new ZFNative(), "ZFNative");
         // GIF / hình dán từ bàn phím (Gboard…): ZFWebView khai báo loại ảnh nhận được + gắn cầu nối ZFKeyboard (cùng lúc với ZFNative → cùng 1 lần tải lại nếu trễ)
         if (wv instanceof ZFWebView) ((ZFWebView) wv).install();
+        saver = new ZFMediaSaver(getApplicationContext());
+
+        // Tiến trình render của WebView bị hệ thống thu hồi (hết RAM lúc chạy nền) hoặc sập: nếu không xử lý, Android tắt luôn cả app.
+        // Ở đây đánh dấu rồi dựng lại Activity (có splash, tải lại trang) — người dùng chỉ thấy app mở lại, không thấy báo lỗi.
+        try {
+            getBridge().addWebViewListener(new WebViewListener() {
+                @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                    rendererGone = true;
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() { if (BgKeepAlive.isVisible() && !isFinishing()) { rendererGone = false; recreate(); } }
+                    });
+                    return true;
+                }
+            });
+        } catch (Throwable ignored) {}
 
         // Vân tay / passkey (WebAuthn): WebView Android MẶC ĐỊNH TẮT → trang không thấy window.PublicKeyCredential nên web báo
         // "cần HTTPS hoặc localhost" dù đang là HTTPS. Bật bằng androidx.webkit (≥1.12) + Credential Manager.
@@ -252,7 +277,62 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         if (splash != null) splash.destroy();
+        handler.removeCallbacks(trimTask);
+        if (saver != null) saver.abortAll();
+        BgKeepAlive.onActivityDestroyed(this);
         super.onDestroy();
+    }
+
+    // ───────── Chạy nền 5 phút ─────────
+    /** Đóng thật (BgKeepAlive gọi khi hết 5 phút): bỏ chặn finish() rồi finish. */
+    void closeForReal() {
+        forceFinish = true;
+        finish();
+    }
+
+    /**
+     * "Thoát app" (web gọi App.exitApp() khi bấm Back 2 lần → Capacitor gọi finish()) KHÔNG đóng thật mà đưa app về nền,
+     * để mở lại không phải tải lại. BgKeepAlive đếm 5 phút rồi tự đóng thật (closeForReal).
+     */
+    @Override
+    public void finish() {
+        if (!forceFinish && !isChangingConfigurations() && BgKeepAlive.isVisible()) {
+            BgKeepAlive.begin(this);          // bật dịch vụ nền khi app còn ở trước màn hình (Android 12+ mới cho bật)
+            if (moveTaskToBack(true)) return;
+        }
+        super.finish();
+    }
+
+    /** Về nền → bắt đầu đếm 5 phút + dọn RAM; mở lại → huỷ đếm. Xem BgKeepAlive. */
+    @Override
+    public void onStart() {
+        super.onStart();
+        BgKeepAlive.onShown(this);
+        handler.removeCallbacks(trimTask);
+        if (rendererGone && !isFinishing()) { rendererGone = false; recreate(); }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (!isChangingConfigurations() && !isFinishing()) {
+            BgKeepAlive.begin(this);
+            handler.removeCallbacks(trimTask);
+            handler.postDelayed(trimTask, 3000);   // sau 3 giây ở nền: xả bộ nhớ đệm trong RAM của trang
+        }
+    }
+
+    /** Hệ thống báo thiếu RAM: đang ở nền thì xả bộ nhớ đệm của WebView ngay (phần còn lại WebView tự thu nhỏ theo onTrimMemory). */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (!BgKeepAlive.isVisible() && level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) clearWebCache();
+    }
+
+    /** Xả bộ nhớ đệm tài nguyên nằm trong RAM của WebView (false = không đụng bộ nhớ đệm trên đĩa → mở lại vẫn nhanh). */
+    private void clearWebCache() {
+        try { getBridge().getWebView().clearCache(false); } catch (Throwable ignored) {}
     }
 
     /** Trang WebView đang mở có đúng là máy chủ thật không (Endpoint.java) — xem ghi chú trong file đó. */
@@ -306,6 +386,7 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_NOTIF = 7791;
     private static final int REQ_BT = 7792;
     private static final int REQ_STORAGE = 7793;
+    private static final int REQ_SAVE = 7794;       // quyền ghi thư viện ảnh (Android 9 trở xuống) cho tính năng tự lưu của tab Camera
     private boolean gpsAsked = false;
     private boolean btAsked = false;
     private String dlUrl, dlAgent, dlDisp, dlMime;   // tải tệp đang chờ quyền lưu (Android 9 trở xuống)
@@ -327,6 +408,9 @@ public class MainActivity extends BridgeActivity {
             dlUrl = dlAgent = dlDisp = dlMime = null;
             if (ok && u != null) startDownload(u, ag, di, mi);
             else Toast.makeText(this, "Cần quyền lưu tệp để tải xuống", Toast.LENGTH_SHORT).show();
+        } else if (requestCode == REQ_SAVE) {
+            boolean ok = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            Toast.makeText(this, ok ? "Đã cấp quyền — bấm Lưu lại để lưu vào máy" : "Cần quyền lưu tệp để lưu vào máy", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -462,6 +546,33 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void ensureBluetooth() {
             runOnUiThread(new Runnable() { @Override public void run() { askBluetoothIfNeeded(); } });
+        }
+
+        // ── Tự lưu ảnh / video vào thư viện máy (tab Camera, web v50.88+) ──
+        // Web gọi: saveMediaBegin(tên, mime) → id · saveMediaChunk(id, base64) × N · saveMediaEnd(id) · lỗi: saveMediaAbort(id).
+        // Chạy trên luồng riêng của WebView → ZFMediaSaver tự đồng bộ; riêng việc xin quyền phải đưa về luồng giao diện.
+        @JavascriptInterface
+        public String saveMediaBegin(String name, String mime) {
+            if (ZFMediaSaver.needsStoragePermission() && !has("android.permission.WRITE_EXTERNAL_STORAGE")) {
+                runOnUiThread(new Runnable() { @Override public void run() { if (!isFinishing()) ask("android.permission.WRITE_EXTERNAL_STORAGE", REQ_SAVE); } });
+                return "";   // lần này chưa lưu được; web báo "Không lưu được vào máy", cấp quyền xong bấm Lưu lại
+            }
+            return saver == null ? "" : saver.begin(name, mime);
+        }
+
+        @JavascriptInterface
+        public boolean saveMediaChunk(String id, String base64) {
+            return saver != null && saver.chunk(id, base64);
+        }
+
+        @JavascriptInterface
+        public boolean saveMediaEnd(String id) {
+            return saver != null && saver.end(id);
+        }
+
+        @JavascriptInterface
+        public void saveMediaAbort(String id) {
+            if (saver != null) saver.abort(id);
         }
 
         @JavascriptInterface

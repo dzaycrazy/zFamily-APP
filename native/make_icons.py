@@ -82,6 +82,16 @@ logo = Image.new("RGBA", (256, 256), (r, g, b, 255))
 logo.alpha_composite(on_canvas(256, 0.76))
 logo.save("www/icon.png")
 
+# trang chờ / offline nhúng logo dạng base64 (data:image/png) → phải thay bằng logo mới, nếu không vẫn hiện logo cũ dù đã đổi icon
+import base64, io, re
+_buf = io.BytesIO(); logo.resize((168, 168), Image.LANCZOS).save(_buf, "PNG", optimize=True)
+_b64 = base64.b64encode(_buf.getvalue()).decode()
+for _page in ("www/index.html", "www/offline.html"):
+    _s = open(_page, encoding="utf-8").read()
+    _s2, _n = re.subn(r'data:image/png;base64,[A-Za-z0-9+/=]+', "data:image/png;base64," + _b64, _s)
+    open(_page, "w", encoding="utf-8").write(_s2)
+    print("logo trang chờ:", _page, _n, "ảnh")
+
 # màn hình chờ lúc mở app (Capacitor SplashScreen dùng drawable/splash.png): nền màu + logo ở giữa, thay ảnh mặc định của Capacitor
 targets = glob.glob(f"{RES}/drawable*/splash.png") or [f"{RES}/drawable/splash.png"]
 for f in targets:

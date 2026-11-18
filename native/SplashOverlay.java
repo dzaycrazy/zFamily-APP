@@ -228,6 +228,7 @@ final class SplashOverlay {
             r.removeAllUpdateListeners();
             r.cancel();
         }
+        logo = null;     // thả ảnh logo (không giữ bitmap sau khi splash xong)
         if (stage != null) {
             stage.stop();
             stage = null;
