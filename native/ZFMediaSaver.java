@@ -36,15 +36,15 @@ import java.util.UUID;
  */
 final class ZFMediaSaver {
 
-    private static final long MAX_FILE = 120L * 1024 * 1024;   // chặn 1 tệp quá lớn (story chỉ ≤ 20 MB)
+    private static final long MAX_FILE = 2L * 1024 * 1024 * 1024;   // chặn 1 tệp quá lớn: bằng trần video story 2 GB (web v50.90+; trước là 120 MB khi story chỉ ≤ 20 MB)
     private static final int MAX_OPEN = 4;                      // số tệp đang ghi dở cùng lúc
-    private static final long STALE_MS = 10 * 60 * 1000L;       // phiên ghi dở bị bỏ quên quá 10 phút thì huỷ
+    private static final long STALE_MS = 10 * 60 * 1000L;       // phiên ghi dở KHÔNG nhận thêm mảnh nào quá 10 phút thì huỷ (tính từ mảnh cuối, không phải từ lúc mở — video vài trăm MB ghi lâu hơn)
 
     private static final class Sess {
         final Uri uri;          // Android 10+
         final File file;        // Android 9-
         final OutputStream out;
-        final long born = SystemClock.elapsedRealtime();
+        long last = SystemClock.elapsedRealtime();   // lần cuối nhận mảnh
         long written;
         Sess(Uri uri, File file, OutputStream out) { this.uri = uri; this.file = file; this.out = out; }
     }
@@ -117,6 +117,7 @@ final class ZFMediaSaver {
         try {
             byte[] b = Base64.decode(b64, Base64.DEFAULT);
             s.written += b.length;
+            s.last = SystemClock.elapsedRealtime();
             if (s.written > MAX_FILE) { abort(id); return false; }
             s.out.write(b);
             return true;
@@ -162,7 +163,7 @@ final class ZFMediaSaver {
         long now = SystemClock.elapsedRealtime();
         for (Iterator<Map.Entry<String, Sess>> it = sessions.entrySet().iterator(); it.hasNext(); ) {
             Sess s = it.next().getValue();
-            if (now - s.born > STALE_MS) { it.remove(); discard(s); }
+            if (now - s.last > STALE_MS) { it.remove(); discard(s); }
         }
     }
 

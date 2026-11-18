@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -92,6 +93,7 @@ public class MainActivity extends BridgeActivity {
     private boolean webAuthnOn = false;         // WebView đã được bật WebAuthn (vân tay / passkey)
     private SplashOverlay splash;               // màn hình mở app có hiệu ứng (logo reveal)
     private ZFMediaSaver saver;                 // ghi ảnh / video web gửi sang vào thư viện máy
+    private ZFGallery gallery;                  // đọc ảnh trong máy cho khay ảnh của web (web v50.96+)
     private boolean forceFinish = false;        // true = finish() là đóng thật (hết 5 phút chạy nền); false = "thoát app" chỉ đưa về nền
     private volatile boolean rendererGone = false;   // tiến trình render của WebView đã chết (hệ thống thu hồi / sập) → phải dựng lại Activity
     private final Runnable trimTask = new Runnable() {
@@ -231,6 +233,7 @@ public class MainActivity extends BridgeActivity {
         // GIF / hình dán từ bàn phím (Gboard…): ZFWebView khai báo loại ảnh nhận được + gắn cầu nối ZFKeyboard (cùng lúc với ZFNative → cùng 1 lần tải lại nếu trễ)
         if (wv instanceof ZFWebView) ((ZFWebView) wv).install();
         saver = new ZFMediaSaver(getApplicationContext());
+        gallery = new ZFGallery(getApplicationContext());
 
         // Tiến trình render của WebView bị hệ thống thu hồi (hết RAM lúc chạy nền) hoặc sập: nếu không xử lý, Android tắt luôn cả app.
         // Ở đây đánh dấu rồi dựng lại Activity (có splash, tải lại trang) — người dùng chỉ thấy app mở lại, không thấy báo lỗi.
@@ -386,6 +389,7 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_NOTIF = 7791;
     private static final int REQ_BT = 7792;
     private static final int REQ_STORAGE = 7793;
+    private static final int REQ_GALLERY = 7795;    // quyền xem ảnh trong máy cho khay ảnh của web
     private static final int REQ_SAVE = 7794;       // quyền ghi thư viện ảnh (Android 9 trở xuống) cho tính năng tự lưu của tab Camera
     private boolean gpsAsked = false;
     private boolean btAsked = false;
@@ -408,10 +412,54 @@ public class MainActivity extends BridgeActivity {
             dlUrl = dlAgent = dlDisp = dlMime = null;
             if (ok && u != null) startDownload(u, ag, di, mi);
             else Toast.makeText(this, "Cần quyền lưu tệp để tải xuống", Toast.LENGTH_SHORT).show();
+        } else if (requestCode == REQ_GALLERY) {
+            notifyGalleryChanged();     // cấp / từ chối / cấp một phần đều báo web để vẽ lại khay
         } else if (requestCode == REQ_SAVE) {
             boolean ok = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             Toast.makeText(this, ok ? "Đã cấp quyền — bấm Lưu lại để lưu vào máy" : "Cần quyền lưu tệp để lưu vào máy", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // ───────── Khay ảnh của web: đọc ảnh trong máy (ZFGallery) ─────────
+    private volatile long trustAt = 0;
+    private volatile boolean trustVal = false;
+
+    /** Gọi từ luồng cầu nối của WebView: getUrl() chỉ được gọi trên luồng giao diện → nhờ luồng giao diện hỏi hộ, nhớ kết quả 5 giây (mỗi ô ảnh gọi 1 lần). */
+    private boolean trustedFromBridge() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - trustAt < 5000) return trustVal;
+        boolean v;
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            v = isTrustedOrigin();
+        } else {
+            final java.util.concurrent.FutureTask<Boolean> t = new java.util.concurrent.FutureTask<>(new java.util.concurrent.Callable<Boolean>() {
+                @Override public Boolean call() { return isTrustedOrigin(); }
+            });
+            runOnUiThread(t);
+            try { v = t.get(1500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (Throwable e) { return false; }
+        }
+        trustVal = v;
+        trustAt = now;
+        return v;
+    }
+
+    private void requestGallery() {
+        if (isFinishing()) return;
+        try {
+            String[] perms = Build.VERSION.SDK_INT >= 34
+                ? new String[]{"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"}   // Android 14+: hộp "Chọn ảnh / Cho phép tất cả"
+                : Build.VERSION.SDK_INT >= 33
+                    ? new String[]{"android.permission.READ_MEDIA_IMAGES"}
+                    : new String[]{"android.permission.READ_EXTERNAL_STORAGE"};
+            ActivityCompat.requestPermissions(this, perms, REQ_GALLERY);
+        } catch (Throwable ignored) {}
+    }
+
+    /** Báo cho khay ảnh trong trang: quyền vừa đổi → đọc lại trạng thái + danh sách. */
+    private void notifyGalleryChanged() {
+        try {
+            getBridge().getWebView().evaluateJavascript("try{window.ChatPhotoTray&&ChatPhotoTray.nativeChanged&&ChatPhotoTray.nativeChanged();}catch(e){}", null);
+        } catch (Throwable ignored) {}
     }
 
     /** Thông báo (Android 13+): chỉ hỏi khi web gọi. */
@@ -573,6 +621,38 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void saveMediaAbort(String id) {
             if (saver != null) saver.abort(id);
+        }
+
+        // ── Khay ảnh: đọc ảnh trong máy (web v50.96+). Mọi hàm chỉ chạy khi trang đang mở ĐÚNG là máy chủ thật; còn lại trả "off" / rỗng. ──
+        @JavascriptInterface
+        public String galleryState() {
+            return gallery == null || !trustedFromBridge() ? "off" : gallery.state();
+        }
+
+        @JavascriptInterface
+        public void galleryRequest() {
+            if (gallery == null || !trustedFromBridge()) return;
+            runOnUiThread(new Runnable() { @Override public void run() { requestGallery(); } });
+        }
+
+        @JavascriptInterface
+        public String galleryList(int limit, int offset) {
+            return gallery == null || !trustedFromBridge() ? "[]" : gallery.list(limit, offset);
+        }
+
+        @JavascriptInterface
+        public String galleryThumb(String id, int px) {
+            return gallery == null || !trustedFromBridge() ? "" : gallery.thumb(id, px);
+        }
+
+        @JavascriptInterface
+        public String galleryInfo(String id) {
+            return gallery == null || !trustedFromBridge() ? "" : gallery.info(id);
+        }
+
+        @JavascriptInterface
+        public String galleryChunk(String id, int index, int size) {
+            return gallery == null || !trustedFromBridge() ? "" : gallery.chunk(id, index, size);
         }
 
         @JavascriptInterface
