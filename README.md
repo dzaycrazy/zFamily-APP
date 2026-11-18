@@ -18,10 +18,17 @@ Push tag dạng `v1.0.2` thì APK còn được đính vào **Releases** (có s�
 | Chữ Z trong splash | thay `native/splash_z.png` (mặt nạ trắng, nền trong suốt; hiện tại cắt từ `assets/icon-only.png`). Thiếu file thì splash tự vẽ chữ z bằng font |
 | Tính năng native (ẩn thanh trạng thái, tai thỏ, tải tệp) | `native/MainActivity.java` |
 | GIF / hình dán từ bàn phím | `native/ZFWebView.java` + `native/bridge_layout_main.xml` |
+| Chạy nền sau khi thoát app (thời gian, bật/tắt dịch vụ nền) | `native/BgKeepAlive.java` (`WINDOW_MS`, `USE_SERVICE`) + `native/KeepAliveService.java` |
+| Tự lưu ảnh / video của tab Camera vào thư viện máy | `native/ZFMediaSaver.java` (+ 4 hàm `saveMedia*` trong `ZFNative` ở `MainActivity.java`) |
 
 ## Tính năng
 - **Ẩn thanh trạng thái / tai thỏ**: bật trong zFamily → Cài đặt → Điện thoại (cầu nối `window.ZFNative`).
 - **Quyền xin khi dùng tới, không xin dồn lúc mở app**: camera/mic/vị trí hiện khi trang gọi tới (Capacitor tự hỏi); nhắc bật GPS chỉ khi lấy vị trí lỗi; quyền thông báo (Android 13+) hiện khi web gọi `ZFNative.requestNotifications()` hoặc `Notification.requestPermission()`; Bluetooth chỉ hỏi khi đang cắm tai nghe/loa BT lúc dùng mic; quyền lưu tệp (Android 9-) hỏi lúc bấm tải. Ảnh/video chọn qua bộ chọn của hệ thống nên không cần xin quyền.
+- **Chạy nền 5 phút sau khi thoát app** (để mở lại không phải tải lại): thoát bằng nút Home, Back 2 lần, hay tắt màn hình thì app KHÔNG đóng mà ở nền tối đa 5 phút, trang web còn nguyên như lúc thoát. Mở lại trong 5 phút → vào thẳng, không splash, không tải lại. Hết 5 phút không dùng → app tự đóng hẳn (đóng Activity, huỷ WebView, lưu cookie, tắt tiến trình) để trả hết RAM; lần mở sau là mở mới có splash. Vuốt app khỏi danh sách gần đây thì đóng ngay. Đang gọi thoại / phát nhạc lúc hết giờ thì chờ thêm (kiểm tra lại mỗi 1 phút) thay vì ngắt giữa chừng.
+  - Trong 5 phút đó có một thông báo im lặng "zFamily đang chạy nền" (Android bắt buộc khi muốn giữ app sống ở nền; tự biến mất khi mở lại hoặc hết giờ). Android 13+ nếu chưa cấp quyền thông báo thì thông báo ẩn nhưng app vẫn được giữ. Không muốn thông báo: `USE_SERVICE = false` trong `BgKeepAlive.java` (vẫn đếm 5 phút, nhưng Android có thể thu hồi app sớm hơn khi máy thiếu RAM).
+  - Giảm RAM ở nền: WebView tự chuyển sang trạng thái ẩn khi app ra nền (Chromium ngừng vẽ trang); app xả thêm bộ nhớ đệm trong RAM sau 3 giây, và xả ngay khi hệ thống báo thiếu RAM (`onTrimMemory`). Không giữ bitmap splash. Đo RAM thật trên máy: `adb shell dumpsys meminfo org.dzaycrazy.zfamily` (xem dòng TOTAL PSS; tiến trình render của WebView cũng được tính vào gói này ở mục Settings → Bộ nhớ). Con số phụ thuộc trang đang mở (chat dài, nhiều ảnh thì cao hơn).
+  - Tiến trình render của WebView bị hệ thống thu hồi lúc ở nền (hết RAM) → lần mở sau app tự dựng lại (có splash) thay vì báo lỗi / sập.
+- **Tự lưu ảnh / video của tab Camera vào thư viện máy** (`Pictures/zFamily`, `Movies/zFamily`; Android 10+ không cần xin quyền, Android 9 trở xuống hỏi quyền lưu tệp lần đầu). Web gửi từng mảnh 1,5 MiB qua `ZFNative.saveMediaBegin/Chunk/End/Abort`; mỗi lúc chỉ giữ 1 mảnh trong RAM, tệp dở bị xoá khi lỗi / đóng app. Chỉ nhận `image/*` và `video/*`, tối đa 120 MB/tệp, 4 tệp ghi dở cùng lúc. Cần web từ v50.88.
 - **Tải tệp** về thư mục Tải xuống (kèm thông báo), giữ phiên đăng nhập — nhưng CHỈ gửi cookie phiên đăng nhập nếu trang đang mở đúng là máy chủ thật (so khớp với `native/Endpoint.java`, địa chỉ ở đó được giấu dạng rối chứ không nằm thẳng chữ trong file .java/.smali). Sửa `capacitor.config.json` trỏ app sang máy chủ khác rồi cài đè thì app vẫn mở, chỉ là không tự gửi cookie sang chỗ lạ nữa. Chưa hỗ trợ liên kết `blob:`/`data:`.
 - **Trang mất kết nối**: tự kiểm tra mạng + máy chủ, tự thử lại (6→10→15→25→40 giây), mở lại zFamily ngay khi có mạng. Có hiệu ứng vào/ra, huy hiệu trạng thái trên logo và thanh đếm ngược.
 - **Chống lặp tải liên tục**: nếu máy chủ trả lỗi HTTP (502/503…) khiến app bị đẩy về trang này ngay sau khi mở, trang chờ giãn dần 8→15→30→60 giây thay vì tự mở lại ngay (trước đây gây vòng lặp "Đã kết nối → Đang mở → …").
@@ -32,3 +39,18 @@ Push tag dạng `v1.0.2` thì APK còn được đính vào **Releases** (có s�
 - Cache Gradle, tên APK `zFamily-v<version>-build<số>.apk`, tự huỷ lần chạy cũ khi chạy trùng.
 
 > Đây là bản **debug** (chỉ để cài trực tiếp). Muốn lên Google Play cần bản release ký bằng khoá riêng — chưa làm.
+
+## Đặt tên phiên bản (alpha / beta)
+- **Build thủ công** (Actions → Build Android APK → Run workflow): chọn `channel` = `alpha` / `beta` / `rc` / `stable`; ô `version` để trống thì lấy số trong `package.json` (hậu tố cũ nếu có sẽ bị bỏ). Kết quả, vd: `1.0.17-alpha` → file `zFamily-v1.0.17-alpha-build12.apk`; `stable` → `1.0.17`.
+- **Push tag**: `git tag v1.0.17-beta && git push --tags` → APK đúng tên `1.0.17-beta`, Release được đánh dấu Pre-release (tag không hậu tố = bản chính thức).
+- `versionName` hiện ở Cài đặt → Ứng dụng là `1.0.17-beta`; `versionCode` = số lần chạy workflow nên luôn tăng, cài đè được.
+
+## Lỗi hình dán / GIF từ bàn phím
+App không còn hiện thông báo / ghi log từng bước của đường hình dán (bản v1.0.20 trở đi). Chỉ còn thông báo khi lỗi thật (đọc không được, quá 100 MB, bàn phím không cấp quyền đọc, web chưa nhận được…).
+
+## Hình dán / GIF lớn tới 100 MB
+Ảnh từ bàn phím được chép ra tệp tạm (`cache/zfkb/`, tự xoá khi web nhận xong hoặc sau 15 phút), web kéo từng mảnh 1,5 MiB qua `ZFKeyboard.chunk(...)`. Cần máy chủ từ **v50.61**; máy chủ cũ vẫn nhận ảnh ≤ 12 MB, ảnh lớn hơn thì app báo cần cập nhật máy chủ.
+
+## Trang chờ / mất kết nối (`www/offline.html`)
+`offline.html` chỉ còn khung trống; giao diện dựng bằng `www/offline.js`, kiểu dáng ở `www/offline.css`. Logo lấy từ `www/icon.png` (do `native/make_icons.py` tạo từ `assets/icon-only.png`) nên đổi icon là trang tự đổi theo. Đổi địa chỉ máy chủ: sửa `SERVER` đầu `offline.js` (và `server.url` trong `capacitor.config.json`).
+
