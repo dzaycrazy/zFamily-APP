@@ -157,6 +157,7 @@ jobs:
           cp native/Endpoint.java "$d/Endpoint.java"                # địa chỉ máy chủ (ở dạng rối) dùng để chặn gửi cookie nhầm chỗ
           cp native/ZFWebView.java "$d/ZFWebView.java"              # WebView cho Gboard gửi GIF / hình dán vào ô nhập
           cp native/ZFMediaSaver.java "$d/ZFMediaSaver.java"        # tab Camera: tự lưu ảnh / video vào thư viện máy
+          cp native/ZFGallery.java "$d/ZFGallery.java"              # khay ảnh của chat: đọc ảnh trong máy (MediaStore) cho web
           cp native/BgKeepAlive.java "$d/BgKeepAlive.java"          # chạy nền 5 phút sau khi thoát app, hết giờ tự đóng hẳn
           cp native/KeepAliveService.java "$d/KeepAliveService.java"
           cp native/KeepAliveReceiver.java "$d/KeepAliveReceiver.java"
