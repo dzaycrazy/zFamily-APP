@@ -1,0 +1,66 @@
+name: zFamily Android native (Rust + Kotlin)
+
+# Workflow này nằm trong thư mục Android và chạy khi CHÍNH thư mục Android là gốc repo GitHub (không cần gì ngoài nó).
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - "Core/**"
+      - "Native-App/**"
+      - ".github/workflows/android-native.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Lõi Rust (cargo test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo test zf-core
+        working-directory: Core
+        run: cargo test --locked
+
+  apk:
+    name: APK debug (UniFFI + Gradle)
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            Core/uniffi/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Core/**/Cargo.toml') }}
+      - run: cargo install cargo-ndk --locked
+      - name: Build lõi Rust cho 3 ABI + binding Kotlin
+        run: Core/build-android.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - name: Test đơn vị + APK debug
+        working-directory: Native-App
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zfamily-native-debug
+          path: Native-App/app/build/outputs/apk/debug/*.apk

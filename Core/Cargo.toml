@@ -1,0 +1,11 @@
+# Workspace chỉ chứa zf-core (chỉ dùng thư viện chuẩn) để `cargo test` chạy được khi không có mạng.
+# Lớp UniFFI nằm ở ./uniffi (tách riêng, có phụ thuộc crates.io) — xem ./uniffi/Cargo.toml.
+[workspace]
+members = ["zf-core"]
+resolver = "2"
+exclude = ["uniffi"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "UNLICENSED"

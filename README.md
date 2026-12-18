@@ -1,6 +1,18 @@
+# zFamily — app Android (native, không WebView)
+
+App thật bằng Kotlin + Jetpack Compose, lõi Rust, không dùng WebView. Mã ở `Native-App/`, lõi Rust ở `Core/`, tài liệu ở `Docs/` (`API.md`, `ARCHITECTURE.md`). CI: `.github/workflows/android-native.yml`. Tiến độ và việc chưa làm: `Claude/App/Android/Readme.md` ở repo server.
+
+Thông báo và nền (v51.104): thông báo tin nhắn có Trả lời/Đã đọc; cuộc gọi đến có chuông và rung của hệ thống, hiện toàn màn hình khi khoá máy; dịch vụ nền giữ kết nối; màn Cài đặt có miễn tối ưu pin và quyền toàn màn hình. Giới hạn: không có push nên app bị hệ thống giết sẽ không nhận được.
+
+Phần dưới là tài liệu lưu trữ của bản WebView/Capacitor đã gỡ ở v51.104 (`www/`, `capacitor.config.json`, `package.json`, `android.yml` không còn). Từ v51.105 `native/` (Java WebView) cũng đã xoá; chỉ còn `assets/icon-only.png`.
+
+---
+
 # zFamily — app Android (Capacitor)
 
-App bọc `https://linecess.dzaycrazy.dpdns.org` (cấu hình ở `capacitor.config.json` → `server.url`). Thư mục `android/` KHÔNG nằm trong repo — CI tự tạo mỗi lần build.
+App bọc `https://zchat.zfamily.cv` (cấu hình ở `capacitor.config.json` → `server.url`). Thư mục `android/` KHÔNG nằm trong repo — CI tự tạo mỗi lần build.
+
+Thư mục này **tự đủ**: đưa nguyên nội dung của nó làm gốc một repo GitHub là build được; server không import gì từ đây và thư mục này không đọc gì bên ngoài. Workflow nằm trong `.github/workflows/` ngay tại đây: `android.yml` (bản WebView/Capacitor, tag `v*`) và `android-native.yml` (lõi Rust `Core/` + app Kotlin `Native-App/`). Tài liệu API: `Docs/API.md`.
 
 ## Build APK
 GitHub → Actions → **Build Android APK** → Run workflow. Lấy file ở mục *Artifacts*.
@@ -17,6 +29,7 @@ Push tag dạng `v1.0.2` thì APK còn được đính vào **Releases** (có s�
 | Màn hình mở app (logo → sóng gradient tràn màn → chữ zFamily → mảng gradient trượt xuống) | `native/SplashOverlay.java` (chữ, màu, cỡ, nhịp, `SPEED` — khối "chỉnh ở đây" ở đầu file) |
 | Chữ Z trong splash | thay `native/splash_z.png` (mặt nạ trắng, nền trong suốt; hiện tại cắt từ `assets/icon-only.png`). Thiếu file thì splash tự vẽ chữ z bằng font |
 | Tính năng native (ẩn thanh trạng thái, tai thỏ, tải tệp) | `native/MainActivity.java` |
+| Mở app bằng link hồ sơ (quét QR danh thiếp → vào thẳng hồ sơ người đó) | `native/MainActivity.java` (`LINK_HOST`, `profileIdFrom`, `openProfileLink`, `onNewIntent`) + bộ lọc `autoVerify` trong `.github/workflows/android.yml` + máy chủ phải phục vụ `/.well-known/assetlinks.json` có `handle_all_urls` (src/Server/Passkey/passkey.js) |
 | GIF / hình dán từ bàn phím | `native/ZFWebView.java` + `native/bridge_layout_main.xml` |
 | Chạy nền sau khi thoát app (thời gian, bật/tắt dịch vụ nền) | `native/BgKeepAlive.java` (`WINDOW_MS`, `USE_SERVICE`) + `native/KeepAliveService.java` |
 | Tự lưu ảnh / video của tab Camera vào thư viện máy | `native/ZFMediaSaver.java` (+ 4 hàm `saveMedia*` trong `ZFNative` ở `MainActivity.java`) |

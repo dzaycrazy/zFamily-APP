@@ -1,0 +1,8 @@
+[package]
+name = "zf-core"
+description = "Lõi logic dùng chung của app zFamily: máy trạng thái đồng bộ, outbox, upload chia khối, parser SSE. Không có I/O, không có phụ thuộc."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]

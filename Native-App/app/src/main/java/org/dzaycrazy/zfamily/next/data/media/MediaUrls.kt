@@ -1,0 +1,25 @@
+package org.dzaycrazy.zfamily.next.data.media
+
+import java.net.URLEncoder
+
+/** Ghép đường dẫn xem/tải của server (Docs/API.md §5). Mọi đường dẫn đều cần token: ảnh/video đi qua OkHttp của app. */
+class MediaUrls(base: String) {
+    private val b = base.trimEnd('/')
+    private fun e(id: String) = URLEncoder.encode(id, "UTF-8")
+
+    /** Ảnh thu nhỏ WebP; [w] là chiều rộng tối đa (px). */
+    fun imageThumb(id: String, w: Int) = "$b/api/chat/image-thumb/${e(id)}?w=$w&fmt=webp"
+    /** Ảnh gốc (GIF phải dùng bản này vì bản thu nhỏ mất hoạt hoạ). */
+    fun image(id: String) = "$b/api/chat/image/${e(id)}"
+    fun video(id: String) = "$b/api/chat/video/${e(id)}"
+    fun videoPoster(id: String, w: Int) = "$b/api/chat/video-poster/${e(id)}?w=$w"
+    fun voice(id: String) = "$b/api/chat/voice/${e(id)}"
+    fun file(id: String) = "$b/api/chat/file/${e(id)}"
+
+    /** Avatar server trả có thể là đường dẫn tương đối ("/api/account/media/avatar/x?v=1") hoặc URL đủ. */
+    fun resolve(path: String): String = when {
+        path.startsWith("http://") || path.startsWith("https://") -> path
+        path.startsWith("/") -> b + path
+        else -> "$b/$path"
+    }
+}

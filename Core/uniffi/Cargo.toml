@@ -1,0 +1,30 @@
+# Lớp cầu UniFFI: biên dịch thành libzf_uniffi.so cho Android. CẦN MẠNG để tải crate `uniffi` → KHÔNG nằm trong workspace
+# của ../Cargo.toml (để `cargo test` của zf-core chạy offline). Build bằng ../build-android.sh (hoặc CI android-native.yml).
+# CHƯA từng được biên dịch trong môi trường phát triển hiện tại (không có crates.io) — xem tiến độ ở repo server.
+[package]
+name = "zf-uniffi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "zf_uniffi"
+
+[dependencies]
+zf-core = { path = "../zf-core" }
+uniffi = { version = "0.28", features = ["cli"] }
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# riêng workspace, tránh cargo hiểu nhầm là thành viên của ../Cargo.toml
+[workspace]
