@@ -50,7 +50,7 @@ class DraftStore @Inject constructor(
                 val room = MAX_MEDIA_PER_MSG - cur.size
                 if (room <= 0) return@withLock "Mỗi tin tối đa $MAX_MEDIA_PER_MSG tệp"
                 val r = staging.stageDraft(cid, uris.take(room))
-                if (r.items.isNotEmpty()) store.edit { it[key(cid)] = encodeMedia(cur + r.items) }
+                if (r.items.isNotEmpty()) store.edit { p -> encodeMedia(cur + r.items)?.let { p[key(cid)] = it } ?: p.remove(key(cid)) }
                 r.error ?: if (uris.size > room) "Mỗi tin tối đa $MAX_MEDIA_PER_MSG tệp, đã bỏ bớt" else null
             }
         } finally {
@@ -62,7 +62,7 @@ class DraftStore @Inject constructor(
         mu.withLock {
             val cur = alive(decodeMedia(store.data.first()[key(cid)]))
             cur.getOrNull(index)?.let { staging.deleteFile(it.path) }
-            store.edit { it[key(cid)] = encodeMedia(cur.filterIndexed { i, _ -> i != index }) }
+            store.edit { p -> encodeMedia(cur.filterIndexed { i, _ -> i != index })?.let { p[key(cid)] = it } ?: p.remove(key(cid)) }
         }
     }
 
