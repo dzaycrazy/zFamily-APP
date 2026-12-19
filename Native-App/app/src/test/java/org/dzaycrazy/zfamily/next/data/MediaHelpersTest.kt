@@ -15,7 +15,7 @@ class MediaHelpersTest {
 
     @Test fun urls() {
         assertEquals("https://x.test/api/chat/image-thumb/ab12?w=720&fmt=webp", u.imageThumb("ab12", 720))
-        assertEquals("https://x.test/api/chat/image/ab12", u.image("ab12"))
+        assertEquals("https://x.test/api/chat/image-thumb/ab12?orig=1", u.image("ab12"))
         assertEquals("https://x.test/api/chat/video/v1", u.video("v1"))
         assertEquals("https://x.test/api/chat/video-poster/v1?w=480", u.videoPoster("v1", 480))
         assertEquals("https://x.test/api/chat/voice/s1", u.voice("s1"))

@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.list
 
+import org.dzaycrazy.zfamily.next.ui.skeleton.ListSkeleton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,23 +26,27 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dzaycrazy.zfamily.next.domain.model.Conv
+import org.dzaycrazy.zfamily.next.domain.model.UnreadText
 import org.dzaycrazy.zfamily.next.ui.media.Avatar
 
 @Composable
-fun ListScreen(onOpen: (String) -> Unit, onSettings: () -> Unit, vm: ListViewModel = hiltViewModel()) {
+fun ListScreen(onOpen: (String) -> Unit, onFindPeople: () -> Unit, onNewGroup: () -> Unit, vm: ListViewModel = hiltViewModel()) {
     val convs by vm.convs.collectAsStateWithLifecycle()
     val connected by vm.connected.collectAsStateWithLifecycle()
     val me by vm.me.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Tin nhắn", style = MaterialTheme.typography.titleLarge)
                 if (!connected) Text("Đang kết nối lại", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onSettings) { Text("Cài đặt") }
+            TextButton(onFindPeople) { Text("Tìm người") }
+            TextButton(onNewGroup) { Text("Nhóm mới") }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        LazyColumn(Modifier.weight(1f)) {
+        if (loading && convs.isEmpty()) ListSkeleton(rows = 9, modifier = Modifier.weight(1f))
+        else LazyColumn(Modifier.weight(1f)) {
             items(convs, key = { it.id }) { c -> ConvRow(c, me) { onOpen(c.id) } }
         }
     }
@@ -64,7 +69,7 @@ private fun ConvRow(c: Conv, me: String, onClick: () -> Unit) {
         if (c.unread > 0) {
             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp)) {
                 Text(
-                    if (c.unread > 99) "99+" else c.unread.toString(), color = MaterialTheme.colorScheme.onPrimary,
+                    UnreadText.of(c.unread), color = MaterialTheme.colorScheme.onPrimary,
                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }

@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui
 
+import org.dzaycrazy.zfamily.next.ui.brand.SplashScreen
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -8,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,15 +30,25 @@ import org.dzaycrazy.zfamily.next.domain.model.SessionState
 import org.dzaycrazy.zfamily.next.ui.call.CallScreen
 import org.dzaycrazy.zfamily.next.ui.call.CallViewModel
 import org.dzaycrazy.zfamily.next.ui.chat.ChatScreen
-import org.dzaycrazy.zfamily.next.ui.list.ListScreen
+import org.dzaycrazy.zfamily.next.ui.main.MainScreen
 import org.dzaycrazy.zfamily.next.ui.login.LoginScreen
 import org.dzaycrazy.zfamily.next.ui.media.ImageViewerScreen
 import org.dzaycrazy.zfamily.next.ui.media.VideoViewerScreen
+import org.dzaycrazy.zfamily.next.ui.people.CreateGroupScreen
+import org.dzaycrazy.zfamily.next.ui.people.FindPeopleScreen
+import org.dzaycrazy.zfamily.next.ui.profile.UserProfileScreen
+import org.dzaycrazy.zfamily.next.ui.settings.DevicesScreen
+import org.dzaycrazy.zfamily.next.ui.settings.EditProfileScreen
 import org.dzaycrazy.zfamily.next.ui.settings.SettingsScreen
 
 private const val LIST = "list"
 private const val CHAT = "chat/{cid}"
 private const val SETTINGS = "settings"
+private const val DEVICES = "devices"
+private const val EDIT_PROFILE = "profile/edit"
+private const val USER = "user/{user}"
+private const val FIND = "find"
+private const val NEW_GROUP = "group/new"
 private const val IMAGES = "images/{ids}/{index}"
 private const val VIDEO = "video/{id}"
 
@@ -67,7 +77,7 @@ fun AppNav(
 
     Box(Modifier.fillMaxSize()) {
         when (val st = s) {
-            SessionState.Unknown -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            SessionState.Unknown -> SplashScreen()
             is SessionState.LoggedOut -> LoginScreen(st.reason)
             is SessionState.LoggedIn -> {
                 val nav = rememberNavController()
@@ -103,18 +113,47 @@ fun AppNav(
 
                 NavHost(nav, startDestination = LIST) {
                     composable(LIST) {
-                        ListScreen(
-                            onOpen = { nav.navigate("chat/" + Uri.encode(it)) },
+                        MainScreen(
+                            onOpenChat = { nav.navigate("chat/" + Uri.encode(it)) },
+                            onEditProfile = { nav.navigate(EDIT_PROFILE) },
+                            onFindPeople = { nav.navigate(FIND) },
+                            onNewGroup = { nav.navigate(NEW_GROUP) },
                             onSettings = { nav.navigate(SETTINGS) },
+                            onDevices = { nav.navigate(DEVICES) },
+                            onLogout = session::logout,
                         )
                     }
-                    composable(SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }, onLogout = session::logout) }
+                    composable(SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }, onDevices = { nav.navigate(DEVICES) }, onLogout = session::logout) }
+                    composable(DEVICES) { DevicesScreen(onBack = { nav.popBackStack() }) }
+                    composable(FIND) {
+                        FindPeopleScreen(onBack = { nav.popBackStack() }, onOpenProfile = { nav.navigate("user/" + Uri.encode(it)) })
+                    }
+                    composable(NEW_GROUP) {
+                        CreateGroupScreen(
+                            onBack = { nav.popBackStack() },
+                            onFindPeople = { nav.navigate(FIND) },
+                            onCreated = { cid -> nav.navigate("chat/" + Uri.encode(cid)) { popUpTo(NEW_GROUP) { inclusive = true } } },
+                        )
+                    }
+                    composable(EDIT_PROFILE) { EditProfileScreen(onBack = { nav.popBackStack() }) }
+                    composable(USER) {
+                        UserProfileScreen(
+                            onBack = { nav.popBackStack() },
+                            onEdit = { nav.navigate(EDIT_PROFILE) },
+                            // Mở hồ sơ từ chính đoạn chat đó thì quay lại nó; không thì mở chat và bỏ hồ sơ khỏi ngăn xếp
+                            onOpenChat = { cid ->
+                                if (nav.previousBackStackEntry?.arguments?.getString("cid") == cid) nav.popBackStack()
+                                else nav.navigate("chat/" + Uri.encode(cid)) { popUpTo(USER) { inclusive = true } }
+                            },
+                        )
+                    }
                     composable(CHAT) {
                         ChatScreen(
                             onBack = { nav.popBackStack() },
                             onCall = { cid, peer, kind -> withPermissions(kind) { call.start(cid, kind, peer) } },
                             onImages = { ids, i -> nav.navigate("images/" + Uri.encode(ids.joinToString(",")) + "/" + i) },
                             onVideo = { nav.navigate("video/" + Uri.encode(it)) },
+                            onProfile = { nav.navigate("user/" + Uri.encode(it)) },
                         )
                     }
                     composable(IMAGES) { e ->

@@ -77,6 +77,16 @@ class VoiceRecorder @Inject constructor(
     }
 
     @Synchronized
+    override fun stop(): Boolean {
+        if (st.value == VoiceState.Recording) stopInternal(keep = true)
+        if (st.value != VoiceState.Ready) { dropFile(); return false }
+        return true
+    }
+
+    @Synchronized
+    override fun previewPath(): String? = if (st.value == VoiceState.Ready) file?.takeIf { it.isFile }?.absolutePath else null
+
+    @Synchronized
     override fun finish(): LocalMedia? {
         if (st.value == VoiceState.Recording) stopInternal(keep = true)
         val f = file

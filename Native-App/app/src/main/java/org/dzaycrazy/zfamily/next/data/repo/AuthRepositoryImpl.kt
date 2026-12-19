@@ -75,6 +75,13 @@ class AuthRepositoryImpl @Inject constructor(
         return LoginResult.Ok(me)
     }
 
+    override suspend fun registerEnabled(): Boolean? = remote.registerEnabled()
+
+    override suspend fun register(username: String, email: String, password: String): LoginResult {
+        remote.register(username, email, password)
+        return login(username, password, true)
+    }
+
     override suspend fun logout() {
         push.forget(unregisterServer = true) // trước khi đăng xuất: cần còn quyền để báo server xoá token
         remote.logout()

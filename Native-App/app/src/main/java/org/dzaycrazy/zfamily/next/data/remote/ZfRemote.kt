@@ -23,6 +23,13 @@ import org.dzaycrazy.zfamily.next.domain.NetworkError
 import org.dzaycrazy.zfamily.next.domain.model.CallKind
 import org.dzaycrazy.zfamily.next.domain.model.CallSignal
 import org.dzaycrazy.zfamily.next.domain.model.Conv
+import org.dzaycrazy.zfamily.next.domain.model.Device
+import org.dzaycrazy.zfamily.next.domain.model.FriendAction
+import org.dzaycrazy.zfamily.next.domain.model.FriendLists
+import org.dzaycrazy.zfamily.next.domain.model.Person
+import org.dzaycrazy.zfamily.next.domain.model.Relation
+import org.dzaycrazy.zfamily.next.domain.model.Profile
+import org.dzaycrazy.zfamily.next.domain.model.UserProfile
 import org.dzaycrazy.zfamily.next.domain.model.IceConfig
 import org.dzaycrazy.zfamily.next.domain.model.LoginResult
 import org.dzaycrazy.zfamily.next.domain.model.Msg
@@ -83,12 +90,96 @@ class ZfRemote @Inject constructor(private val api: ZfApi) : UploadTransport {
         }
     }
 
+    /** Đăng ký mở hay đang khoá (khoá vẫn nhận yêu cầu để quản trị viên duyệt). null nếu không hỏi được. */
+    suspend fun registerEnabled(): Boolean? = try {
+        exec { api.authConfig() }.okOrThrow().let { if (it["registerEnabled"] == null) null else it.bool("registerEnabled") }
+    } catch (e: NetworkError) { null } catch (e: HttpError) { null }
+
+    /** `client:"app"` → server tạo tài khoản mà không đặt cookie; app tự đăng nhập ngay sau đó. Lỗi → [HttpError] với lời nhắn và `errorCode` của server. */
+    suspend fun register(username: String, email: String, password: String) {
+        exec { api.register(buildJsonObject { put("username", username); put("email", email); put("password", password); put("client", "app") }) }.okOrThrow()
+    }
+
     suspend fun logout() { runCatching { exec { api.logout(buildJsonObject { }) } } }
 
     /** Báo server token FCM của thiết bị này (gắn với phiên đăng nhập hiện tại). Trả true nếu server đã có khoá FCM để gửi. */
     suspend fun pushRegister(token: String, lang: String, preview: Boolean): Boolean =
         exec { api.pushRegister(buildJsonObject { put("token", token); put("lang", lang); put("preview", preview) }) }.okOrThrow().bool("enabled") == true
     suspend fun pushRemove(token: String) { exec { api.pushRemove(buildJsonObject { put("token", token) }) }.okOrThrow() }
+
+    /** Các thiết bị đang đăng nhập (thiết bị này đứng đầu). Tuổi hoạt động tính theo `now` của server. */
+    suspend fun devices(): List<Device> {
+        val j = exec { api.sessions() }.okOrThrow()
+        val now = j.lng("now")
+        return j.arr("devices").orEmpty().mapNotNull { (it as? JsonObject)?.let { o -> parseDevice(o, now) } }
+    }
+
+    /** Đăng xuất một thiết bị khác theo [id]. 404 (đã mất rồi, hoặc chính thiết bị này) coi như xong: danh sách tải lại sẽ cho thấy sự thật. */
+    suspend fun logoutDevice(id: String) {
+        val r = exec { api.sessionLogout(buildJsonObject { put("id", id) }) }
+        if (r.code != 404) r.okOrThrow()
+    }
+
+    suspend fun profile(): Profile = parseProfile(exec { api.me() }.okOrThrow()) ?: throw HttpError(502, "Thiếu user")
+
+    suspend fun userProfile(user: String): UserProfile =
+        exec { api.userProfile(user) }.okOrThrow().obj("profile")?.let(::parseUserProfile) ?: throw HttpError(502, "Phản hồi không đọc được")
+
+    /** Chuỗi rỗng = xoá trường đó (quy tắc của server). */
+    suspend fun saveProfile(displayName: String, pronouns: String, bio: String) {
+        exec { api.saveProfile(buildJsonObject { put("displayName", displayName); put("pronouns", pronouns); put("bio", bio) }) }.okOrThrow()
+    }
+
+    /** [hex] dạng "#RRGGBB". Đặt màu thì server xoá ảnh bìa (hai thứ loại trừ nhau). */
+    suspend fun setBannerColor(hex: String) { exec { api.bannerColor(buildJsonObject { put("color", hex) }) }.okOrThrow() }
+
+    /** Tải ảnh đại diện (`avatar`) hoặc bìa (`banner`) lên. Trả đường dẫn ảnh mới. */
+    suspend fun uploadProfileImage(kind: String, body: okhttp3.RequestBody): String =
+        exec { api.uploadProfileImage(kind, body) }.okOrThrow().str("url").orEmpty()
+
+    suspend fun removeProfileImage(kind: String) { exec { api.removeProfileImage(kind) }.okOrThrow() }
+
+    suspend fun friendAction(action: FriendAction, user: String) {
+        val body = { key: String -> buildJsonObject { put(key, user) } }
+        exec {
+            when (action) {
+                FriendAction.Request -> api.friendRequest(body("toUser"))
+                FriendAction.Cancel -> api.friendCancel(body("toUser"))
+                FriendAction.Accept -> api.friendAccept(body("fromUser"))
+                FriendAction.Reject -> api.friendReject(body("fromUser"))
+                FriendAction.Unfriend -> api.unfriend(user)
+                FriendAction.Block -> api.friendBlock(body("user"))
+                FriendAction.Unblock -> api.friendUnblock(body("user"))
+            }
+        }.okOrThrow()
+    }
+
+    /** Mở (hoặc lấy lại) đoạn chat 1-1 với [user]; trả id đoạn chat. */
+    suspend fun openDm(user: String): String =
+        exec { api.openDm(buildJsonObject { put("withUser", user) }) }.okOrThrow().obj("conversation")?.str("id") ?: throw HttpError(502, "Phản hồi không đọc được")
+
+    /** Tìm theo tên đăng nhập (server khớp một phần, tối đa 15 kết quả, bỏ người đã chặn hai chiều hoặc tắt "cho phép tìm thấy"). */
+    suspend fun searchPeople(q: String): List<Person> = parsePeople(exec { api.friendSearch(q) }.okOrThrow().arr("results"))
+
+    suspend fun suggestions(): List<Person> = parsePeople(exec { api.friendSuggestions() }.okOrThrow().arr("suggestions"))
+
+    suspend fun friendLists(): FriendLists {
+        val j = exec { api.friendList() }.okOrThrow()
+        return FriendLists(
+            friends = parsePeople(j.arr("friends"), Relation.Friends),
+            incoming = parsePeople(j.arr("incoming"), Relation.PendingIn),
+            outgoing = parsePeople(j.arr("outgoing"), Relation.PendingOut),
+        )
+    }
+
+    /** Tạo nhóm với [members] (chỉ bạn bè); trả id nhóm. */
+    suspend fun createGroup(name: String, members: List<String>): String {
+        val body = buildJsonObject {
+            put("name", name)
+            put("members", kotlinx.serialization.json.JsonArray(members.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        }
+        return exec { api.createGroup(body) }.okOrThrow().obj("conversation")?.str("id") ?: throw HttpError(502, "Phản hồi không đọc được")
+    }
 
     suspend fun me(): String = exec { api.me() }.okOrThrow().str("user") ?: throw HttpError(502, "Thiếu user")
 

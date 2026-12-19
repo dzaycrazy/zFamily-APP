@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.media
 
+import org.dzaycrazy.zfamily.next.ui.skeleton.ViewerSkeleton
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -118,7 +118,7 @@ private fun ZoomableImage(url: String, onZoom: (Boolean) -> Unit) {
             imageLoader = env.imageLoader,
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
-            loading = { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Color.White) } },
+            loading = { ViewerSkeleton() },
             error = { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Không tải được ảnh", color = Color.White) } },
         )
     }

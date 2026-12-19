@@ -178,7 +178,7 @@ Giới hạn cần biết:
 ## 7. Chưa làm (lộ trình, theo thứ tự đề nghị)
 
 1. **Vòng build thật**: chạy CI, sửa lỗi biên dịch và phiên bản thư viện. Mọi mục sau đều chờ cái này.
-2. ~~Hiển thị ảnh/video/tệp/thoại; gửi ảnh/video/tệp~~ — viết xong ở v51.106 (xem mục cuối), chưa chạy. Còn: ghi âm gửi thoại, chụp trực tiếp, Rust xử lý media (nén ảnh/video trước khi gửi).
+2. ~~Hiển thị ảnh/video/tệp/thoại; gửi ảnh/video/tệp~~ — viết xong ở v51.106 (xem mục cuối), chưa chạy. Ghi âm gửi thoại (v51.107) và chụp trực tiếp (v51.109) đã viết, chưa chạy. Còn: Rust xử lý media (nén ảnh/video trước khi gửi).
 3. Push: cần chủ server quyết (UnifiedPush hay FCM). Không có push thì không có chuông khi app tắt.
 4. Sticker (tạo/gửi), Story, đổi avatar/banner (server đã có sẵn API, cần đọc rồi ghi vào `API.md`), huy hiệu.
 5. Gọi nhóm (SFU), chia sẻ màn hình.
@@ -226,3 +226,38 @@ app:    ZfMessagingService.onMessageReceived ──► PushHandler ──► (c�
 - Luồng gửi (v51.107): chọn tệp → `DraftRepository.add` (chép ngay vào `outbox/draft-<đoạn>/`, lưu bền) → `ChatRepository.enqueue(cid, text)` (đổi tên thư mục nháp thành `outbox/<clientId>/`, ghi dòng `outbox`, trả về ngay) → xả hàng đợi ở nền, song song theo đoạn chat → `OutboxWorker.drain` → `prepare` (`ChatRepositoryImpl.uploadAll`: upload từng tệp chưa có `serverId`, ghi lại hàng đợi sau mỗi tệp) → `send` với `attachments:[{k,id}]` → ghi tin thật vào Room → `cleanup` xoá bản sao.
 - Giao diện: `ui/media/` (`ChatMedia` bong bóng, `Viewers` trình xem ảnh/video + `VoiceController`, `Avatar`, `MediaEnv`). `MediaEnv` (ImageLoader Coil dựng từ OkHttp của app, nên có Bearer) được `MainActivity` cấp qua `LocalMediaEnv`.
 - Ghi âm: `VoiceCapture` (miền) ↔ `VoiceRecorder` (MediaRecorder, AAC/MP4). Tin thoại đi qua hàng đợi như tệp nhưng upload bằng `upload-voice` (một lần) và gửi bằng `voiceId`/`voiceDuration` thay vì `attachments`.
+
+## Chụp ảnh, quay video và nghe lại thoại (v51.109)
+
+- Chụp: `ChatScreen` mở máy ảnh hệ thống bằng `TakePicture` / `CaptureVideo` với Uri FileProvider trỏ vào `cache/cap/` (`data/media/CaptureFiles`, tên tệp do `CaptureName`). Kết quả KHÔNG đi đường riêng: `ChatViewModel.addCaptured` đưa Uri vào `DraftRepository.add`, tức là cùng đường chép/giới hạn/lưu bền với ảnh chọn từ thư viện, rồi xoá tệp tạm. Vì vậy phía hàng đợi gửi và upload không đổi.
+- Quyền: manifest khai `CAMERA` nên phải xin lúc chạy trước khi mở máy ảnh hệ thống (không xin thì Android ném lỗi từ chối khi khởi chạy). Đường dẫn tệp đang chụp giữ bằng `rememberSaveable` để sống sót khi Activity bị tạo lại.
+- Nghe lại thoại: `VoiceCapture.stop()` giữ bản ghi ở trạng thái Ready, `previewPath()` cho UI phát thử bằng `PreviewPlayer` (MediaPlayer). `finish()` vẫn là bước gửi thật. Ready cũng là trạng thái khi chạm giới hạn 10 phút.
+
+## Thiết bị đăng nhập (v51.110)
+
+`SettingsScreen` → `DevicesScreen` + `DevicesViewModel` (state `DevicesUi`: loading, devices, error, busy) → `ListDevicesUseCase` / `LogoutDeviceUseCase` → `DeviceRepository` (`DeviceRepositoryImpl`) → `ZfRemote.devices()` / `logoutDevice()` → `ZfApi.sessions()` / `sessionLogout()`. `parseDevice` (Mappers) đọc JSON khoan dung; chữ hiển thị nằm ở `DeviceText` (thuần Kotlin, có test JVM). Sau mỗi lần đăng xuất, ViewModel tải lại danh sách từ server thay vì tin vào trạng thái cục bộ.
+
+## Đăng nhập, đăng ký và skeleton (v51.114)
+
+`AppNav` (`SessionState.LoggedOut`) → `LoginScreen` + `LoginViewModel` (`LoginUi`: chế độ Login/Register, busy, lỗi, `registerOpen`) → `LoginUseCase`, `RegisterUseCase`, `RegistrationOpenUseCase` → `AuthRepository.login/register/registerEnabled` (`AuthRepositoryImpl.register` = `ZfRemote.register` rồi `login`) → `ZfApi` (`api/register`, `api/auth/config`, `api/login`). Luật đăng ký ở `domain/model/AuthForm.kt` (`RegisterForm`, `AuthText`), thuần Kotlin, có test.
+
+Skeleton: `ui/skeleton/Skeleton.kt`. `SkeletonHost` giữ một animation duy nhất và đưa độ đậm qua `CompositionLocal` dạng `State`; mỗi `SkeletonBlock` đọc nó trong `graphicsLayer` nên mỗi nhịp chỉ vẽ lại lớp, không dựng lại cây giao diện. Mỗi màn tự quyết khi nào hiện skeleton (đang tải và chưa có dữ liệu để vẽ); có dữ liệu cũ thì giữ dữ liệu cũ.
+
+## Tìm người và tạo nhóm (v51.113)
+
+`ListScreen` (nút "Tìm người", "Nhóm mới") → route `find` → `FindPeopleScreen` + `FindPeopleViewModel` (`FindUi`: từ khoá, kết quả, lời mời, gợi ý, tập người đang bận) → `SearchPeopleUseCase`, `LoadFriendListsUseCase`, `LoadSuggestionsUseCase`, `FriendActionUseCase` → `FriendRepository` (`FriendRepositoryImpl`) → `ZfRemote.searchPeople/suggestions/friendLists`. Route `group/new` → `CreateGroupScreen` + `CreateGroupViewModel` → `LoadFriendListsUseCase`, `CreateGroupUseCase` → `ZfRemote.createGroup`. Hình dạng người ở bốn nơi khác nhau (tìm, gợi ý, bạn, lời mời) gộp về một `Person` ở `parsePerson`. Thuần Kotlin, có test: `PeopleText` (lọc, xếp, quan hệ sau việc), `GroupForm`.
+
+## Sửa hồ sơ và hồ sơ người khác (v51.112)
+
+`ProfileScreen` → "Sửa hồ sơ" → `EditProfileScreen` + `EditProfileViewModel` (state `EditUi`: các trường, giá trị gốc để biết thay đổi chưa lưu, ảnh, `busy`; sự kiện `done` khi lưu xong) → `LoadProfileUseCase`, `SaveProfileUseCase`, `SetBannerColorUseCase`, `UploadProfileImageUseCase`, `RemoveProfileImageUseCase` → `ProfileRepository` (`ProfileRepositoryImpl`: giữ Context chỉ để mở `content://`, kiểm cỡ/loại tệp, bọc luồng bằng `data/media/UriBody`) → `ZfRemote` → `ZfApi`.
+
+`ChatScreen` (đoạn chat riêng) → route `user/{user}` → `UserProfileScreen` + `UserProfileViewModel` (user lấy từ `SavedStateHandle`) → `LoadUserProfileUseCase`, `FriendActionUseCase`, `OpenDmUseCase` → `ProfileRepository.user` và `FriendRepository` (`FriendRepositoryImpl`). Mọi việc bạn bè đi qua một hàm `friendAction(FriendAction, user)`; sau mỗi việc ViewModel tải lại hồ sơ để lấy quan hệ thật. Mở chat từ hồ sơ: nếu hồ sơ được mở từ chính đoạn chat đó thì quay lại nó, không thì mở chat và bỏ hồ sơ khỏi ngăn xếp.
+
+Thuần Kotlin, có test JVM: `ProfileForm` (giới hạn, mã màu), `UserProfileText`, `Relation.of`. Lỗi mạng/HTTP đổi thành chữ ở `ui/settings/UiError.kt` (`userMessageOf`).
+
+Icon: `tools/logo/zlogo.py` (hình học vector của logo Z) → `tools/build-logo-icons.py` sinh icon website, avatar zFamily ✓ và tài nguyên Android (xem Readme, nhật ký v51.112).
+
+## Khung app và tab (v51.111)
+
+`AppNav` → route `list` hiển thị `MainScreen`: Scaffold với thanh tab ở đáy (`BottomTabs`, chữ, không icon) và nội dung của tab đang chọn (`ListScreen` hoặc `ProfileScreen`). Tab lưu bằng `rememberSaveable` trong màn `list`, nên vào chat rồi quay lại vẫn đúng tab. `MainScreen` và `ListScreen` dùng chung một `ListViewModel` (cùng NavBackStackEntry) để thanh tab biết tổng số tin chưa đọc. Scaffold đặt `contentWindowInsets` bằng 0: từng màn con tự chừa thanh trạng thái (`statusBarsPadding`), thanh tab tự chừa thanh điều hướng (`navigationBarsPadding`). Hồ sơ: `ProfileViewModel` → `LoadProfileUseCase` → `ProfileRepository` (`ProfileRepositoryImpl`) → `ZfRemote.profile()` → `parseProfile`. Thêm một tab mới = thêm vào `TABS` và nhánh `when` trong `MainScreen`, chỉ khi màn hình của nó đã dùng được.
+

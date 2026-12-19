@@ -28,6 +28,10 @@ interface VoiceCapture {
     fun elapsedMs(): Long
     /** false nếu không mở được micro (đang bận, thiếu quyền). */
     fun start(): Boolean
+    /** Dừng ghi nhưng giữ bản ghi để nghe lại (trạng thái Ready). false nếu quá ngắn hoặc lỗi: bản ghi đã bị bỏ. */
+    fun stop(): Boolean
+    /** Đường dẫn tệp để phát thử khi Ready; null ở trạng thái khác. */
+    fun previewPath(): String?
     /** Dừng và trả tệp; null nếu quá ngắn hoặc lỗi. Tệp đã nằm sẵn thư mục của tin sẽ gửi. */
     fun finish(): LocalMedia?
     /** Bỏ bản ghi dở và xoá tệp. */

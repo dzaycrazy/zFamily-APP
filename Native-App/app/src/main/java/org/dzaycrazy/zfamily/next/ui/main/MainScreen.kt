@@ -1,0 +1,96 @@
+package org.dzaycrazy.zfamily.next.ui.main
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.dzaycrazy.zfamily.next.domain.model.UnreadText
+import org.dzaycrazy.zfamily.next.ui.list.ListScreen
+import org.dzaycrazy.zfamily.next.ui.list.ListViewModel
+import org.dzaycrazy.zfamily.next.ui.settings.ProfileScreen
+
+private val TABS = listOf("Tin nhắn", "Hồ sơ")
+
+/**
+ * Khung chính của app: nội dung một tab và thanh tab ở đáy. Chỉ có tab thật; Feed, Story... thêm vào [TABS] khi màn hình của chúng dùng được.
+ * Tab đang chọn lưu qua lần xoay màn hình và khi vào chat rồi quay lại.
+ */
+@Composable
+fun MainScreen(
+    onOpenChat: (String) -> Unit,
+    onEditProfile: () -> Unit,
+    onFindPeople: () -> Unit,
+    onNewGroup: () -> Unit,
+    onSettings: () -> Unit,
+    onDevices: () -> Unit,
+    onLogout: () -> Unit,
+    list: ListViewModel = hiltViewModel(),
+) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val convs by list.convs.collectAsStateWithLifecycle()
+    val unread = convs.sumOf { it.unread }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0), // các màn con tự chừa thanh trạng thái; thanh tab tự chừa thanh điều hướng
+        bottomBar = { BottomTabs(tab, unread) { tab = it } },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { inner ->
+        Box(Modifier.padding(inner).fillMaxSize()) {
+            when (tab) {
+                0 -> ListScreen(onOpen = onOpenChat, onFindPeople = onFindPeople, onNewGroup = onNewGroup, vm = list)
+                else -> ProfileScreen(onEdit = onEditProfile, onSettings = onSettings, onDevices = onDevices, onLogout = onLogout)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomTabs(selected: Int, unread: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth()) {
+            TABS.forEachIndexed { i, label ->
+                val on = i == selected
+                Column(
+                    Modifier.weight(1f).selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface))
+                    Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (i == 0 && unread > 0) {
+                            Text(UnreadText.of(unread), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

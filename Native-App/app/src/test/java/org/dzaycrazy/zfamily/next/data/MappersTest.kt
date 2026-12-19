@@ -1,23 +1,30 @@
 package org.dzaycrazy.zfamily.next.data
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.dzaycrazy.zfamily.next.data.remote.parseConv
+import org.dzaycrazy.zfamily.next.data.remote.parseDevice
 import org.dzaycrazy.zfamily.next.data.remote.parseIce
 import org.dzaycrazy.zfamily.next.data.remote.parseIncoming
 import org.dzaycrazy.zfamily.next.data.remote.parseMsg
+import org.dzaycrazy.zfamily.next.data.remote.parseProfile
+import org.dzaycrazy.zfamily.next.data.remote.parsePeople
+import org.dzaycrazy.zfamily.next.data.remote.parseUserProfile
 import org.dzaycrazy.zfamily.next.data.remote.parseSignal
 import org.dzaycrazy.zfamily.next.domain.model.AttKind
 import org.dzaycrazy.zfamily.next.domain.model.Attachment
 import org.dzaycrazy.zfamily.next.domain.model.CallKind
 import org.dzaycrazy.zfamily.next.domain.model.label
 import org.dzaycrazy.zfamily.next.domain.model.CallSignal
+import org.dzaycrazy.zfamily.next.domain.model.Relation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private fun obj(s: String) = Json.parseToJsonElement(s).jsonObject
+private fun arr(s: String) = Json.parseToJsonElement(s).jsonArray
 
 class MappersTest {
     @Test
@@ -94,5 +101,66 @@ class MappersTest {
         assertEquals(CallKind.Video, c.kind)
         assertEquals("bob", c.from)
         assertNull(parseIncoming(obj("""{"type":"call_incoming"}""")))
+    }
+    @Test
+    fun deviceFromSessionsShape() {
+        val d = parseDevice(
+            obj("""{"id":"0123456789abcdef","current":true,"app":true,"remember":false,"ip":"1.2.3.4","geo":{"city":"Hà Nội","state":"Hà Nội","cc":"VN"},"seen":1000000,"dev":{"model":"Pixel 8","os":"Android 15","run":"zFamily app"}}"""),
+            now = 1_300_000,
+        )!!
+        assertEquals("Pixel 8", d.model)
+        assertEquals("Hà Nội", d.place)
+        assertEquals(300_000L, d.idleMs)
+        assertTrue(d.current && d.app)
+    }
+
+    @Test
+    fun deviceWithoutSeenOrGeoStillParses() {
+        val d = parseDevice(obj("""{"id":"abc","dev":{}}"""), now = 5)!!
+        assertEquals(-1L, d.idleMs)
+        assertEquals("", d.place)
+        assertTrue(!d.current && !d.app)
+        assertNull(parseDevice(obj("""{"current":true}"""), now = 5))
+        assertEquals(0L, parseDevice(obj("""{"id":"a","seen":9000}"""), now = 5000)!!.idleMs)
+    }
+
+    @Test
+    fun profileFromMeShape() {
+        val p = parseProfile(obj("""{"ok":true,"user":"zay","email":"a@b.c","avatar":"/api/account/media/avatar/zay?v=1","banner":"","bannerColor":"#112233","bio":"xin chào","displayName":"Zay","pronouns":"he/him"}"""))!!
+        assertEquals("zay", p.user)
+        assertEquals("Zay", p.displayName)
+        assertEquals("#112233", p.bannerColor)
+        assertEquals("", p.banner)
+        assertNull(parseProfile(obj("""{"ok":true}""")))
+        assertEquals("", parseProfile(obj("""{"user":"a"}"""))!!.bio)
+    }
+
+    @Test
+    fun userProfileFromProfileEndpointShape() {
+        val p = parseUserProfile(obj("""{"user":"lan","displayName":"Lan","avatar":"/a?v=2","banner":"","bannerColor":"#010203","bio":"hi","pronouns":"she/her","createdAt":1773532800000,"friendCount":7,"isMe":false,"relation":"pending_in","blockedByMe":true,"blockedMe":false,"status":{"id":"s1","text":"đang học","music":null}}"""))!!
+        assertEquals("lan", p.user)
+        assertEquals(7, p.friendCount)
+        assertEquals(1773532800000L, p.createdAt)
+        assertEquals(Relation.PendingIn, p.relation)
+        assertTrue(p.blockedByMe)
+        assertEquals("đang học", p.statusText)
+        assertNull(parseUserProfile(obj("""{"displayName":"x"}""")))
+        val bare = parseUserProfile(obj("""{"user":"a","status":null}"""))!!
+        assertEquals("", bare.statusText)
+        assertEquals(Relation.None, bare.relation)
+    }
+
+    @Test
+    fun peopleFromSearchSuggestionsAndLists() {
+        val search = parsePeople(arr("""[{"user":"a","avatar":"/x","status":"pending_incoming"},{"user":"b","avatar":"","status":"friends"},{"avatar":"/orphan"}]"""))
+        assertEquals(listOf("a", "b"), search.map { it.user })
+        assertEquals(Relation.PendingIn, search[0].relation)
+        assertEquals(Relation.Friends, search[1].relation)
+        val sug = parsePeople(arr("""[{"user":"c","displayName":"Cát","mutual":4}]"""))
+        assertEquals("Cát", sug[0].displayName)
+        assertEquals(4, sug[0].mutual)
+        assertEquals(Relation.None, sug[0].relation)
+        val friends = parsePeople(arr("""[{"user":"d","avatar":"/d","since":1}]"""), Relation.Friends)
+        assertEquals(Relation.Friends, friends[0].relation)
     }
 }

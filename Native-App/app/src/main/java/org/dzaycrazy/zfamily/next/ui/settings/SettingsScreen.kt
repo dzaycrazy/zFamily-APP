@@ -38,7 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dzaycrazy.zfamily.next.notify.Actions
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onDevices: () -> Unit, onLogout: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
     val keep by vm.keepAlive.collectAsStateWithLifecycle()
     val maxH by vm.maxHeight.collectAsStateWithLifecycle()
@@ -89,6 +89,7 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, vm: SettingsViewMod
         SwitchRow("HD khi dùng dữ liệu di động", hd, vm::setHdOnMetered)
 
         Section("Tài khoản")
+        ActionRow("Thiết bị đăng nhập", "", "Mở", onDevices)
         ActionRow("Đăng xuất", "", "Đăng xuất", onLogout)
     }
 }

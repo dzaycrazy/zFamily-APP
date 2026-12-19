@@ -27,7 +27,13 @@ import coil.request.ImageRequest
 fun Avatar(user: String?, label: String, size: Dp, modifier: Modifier = Modifier) {
     val env = LocalMediaEnv.current
     val map by env.avatarStore.avatars.collectAsStateWithLifecycle()
-    val url = user?.let { map[it] }.orEmpty()
+    AvatarUrl(user?.let { map[it] }.orEmpty(), label, size, modifier)
+}
+
+/** Như [Avatar] nhưng theo đường dẫn ảnh đã biết ([url] rỗng = chưa có ảnh, hiện chữ cái đầu). */
+@Composable
+fun AvatarUrl(url: String, label: String, size: Dp, modifier: Modifier = Modifier) {
+    val env = LocalMediaEnv.current
     val ctx = LocalContext.current
     Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
         val initial: @Composable () -> Unit = {

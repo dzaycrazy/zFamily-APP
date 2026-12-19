@@ -10,6 +10,22 @@ plugins {
 
 val serverUrl: String = (project.findProperty("zf.server") as String?) ?: "https://zchat.zfamily.cv"
 
+// Phiên bản: `zf.version` trong gradle.properties, CI ghi đè bằng -Pzf.version=... (ô "version" của workflow).
+// Chỉ nhận chữ cái và chữ số, các nhóm cách nhau bằng dấu chấm (0.0.2, 1.0.0beta); gạch ngang, gạch dưới, dấu cộng, khoảng trắng... bị từ chối.
+val zfVersion: String = ((project.findProperty("zf.version") as String?)?.trim()).orEmpty()
+require(Regex("[0-9A-Za-z]+(\\.[0-9A-Za-z]+)*").matches(zfVersion)) {
+    "zf.version \"$zfVersion\" không hợp lệ: chỉ dùng chữ cái, chữ số và dấu chấm giữa các nhóm (vd 0.0.2, 1.0.0beta)"
+}
+// versionCode suy từ 3 nhóm đầu (chỉ lấy phần số đứng đầu mỗi nhóm): 0.0.2 -> 2, 0.1.0 -> 100, 1.2.3 -> 10203. Mỗi nhóm tối đa 99.
+val zfVersionCode: Int = zfVersion.split('.').let { parts ->
+    fun num(i: Int): Int = Regex("^[0-9]+").find(parts.getOrElse(i) { "0" })?.value?.toIntOrNull() ?: 0
+    require((0..2).all { num(it) in 0..99 }) { "zf.version \"$zfVersion\": mỗi nhóm số trong 3 nhóm đầu phải từ 0 đến 99" }
+    num(0) * 10000 + num(1) * 100 + num(2)
+}
+
+// APK ra là zFamily-debug.apk (không còn app-debug.apk); workflow đổi tiếp thành zFamily.apk để tải thẳng.
+configure<BasePluginExtension> { archivesName.set("zFamily") }
+
 android {
     namespace = "org.dzaycrazy.zfamily.next"
     compileSdk = 35
@@ -19,8 +35,8 @@ android {
         applicationId = "org.dzaycrazy.zfamily.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = zfVersionCode
+        versionName = zfVersion
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

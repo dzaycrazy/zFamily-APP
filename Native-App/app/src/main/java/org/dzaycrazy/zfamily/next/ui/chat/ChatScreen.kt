@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ import java.io.File
 import org.dzaycrazy.zfamily.next.domain.model.CallKind
 import org.dzaycrazy.zfamily.next.domain.model.MAX_MEDIA_PER_MSG
 import kotlinx.coroutines.delay
+import org.dzaycrazy.zfamily.next.data.media.CaptureFiles
 import org.dzaycrazy.zfamily.next.domain.model.AttKind
 import org.dzaycrazy.zfamily.next.domain.model.LocalMedia
 import org.dzaycrazy.zfamily.next.domain.repo.VoiceState
@@ -93,6 +95,7 @@ fun ChatScreen(
     onCall: (cid: String, peer: String, kind: CallKind) -> Unit,
     onImages: (ids: List<String>, index: Int) -> Unit,
     onVideo: (id: String) -> Unit,
+    onProfile: (user: String) -> Unit,
     vm: ChatViewModel = hiltViewModel(),
 ) {
     val st by vm.ui.collectAsStateWithLifecycle()
@@ -136,6 +139,39 @@ fun ChatScreen(
         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
 
+    // Chụp ảnh / quay video bằng máy ảnh hệ thống. Tệp ra ở cache/cap, rồi chép vào bản nháp như ảnh chọn từ thư viện.
+    // Đường dẫn tệp đang chụp phải sống qua việc Activity bị tạo lại khi máy ảnh chạy (rememberSaveable).
+    var capPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var capVideo by rememberSaveable { mutableStateOf(false) }
+    fun finishCapture(ok: Boolean) {
+        val p = capPath ?: return
+        capPath = null
+        val f = File(p)
+        if (ok && f.length() > 0) vm.addCaptured(CaptureFiles.uri(ctx, f).toString(), p) else f.delete()
+    }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { finishCapture(it) }
+    val takeVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { finishCapture(it) }
+    fun launchCapture(video: Boolean) {
+        val f = CaptureFiles.create(ctx, video)
+        capPath = f.absolutePath
+        val uri = CaptureFiles.uri(ctx, f)
+        try {
+            if (video) takeVideo.launch(uri) else takePhoto.launch(uri)
+        } catch (e: ActivityNotFoundException) {
+            f.delete(); capPath = null
+            vm.reportNotice("Không có ứng dụng máy ảnh")
+        }
+    }
+    // Manifest có khai CAMERA nên phải được cấp quyền lúc chạy, nếu không mở máy ảnh hệ thống sẽ bị từ chối.
+    val camPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCapture(capVideo) else vm.reportNotice("Cần quyền máy ảnh để chụp")
+    }
+    fun capture(video: Boolean) {
+        capVideo = video
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCapture(video)
+        else camPermission.launch(Manifest.permission.CAMERA)
+    }
+
     val actions = MediaActions(
         openImages = onImages, openVideo = onVideo, openFile = vm::open, toggleVoice = { voice.toggle(it.id) },
         playingVoice = playing, downloading = downloading,
@@ -155,8 +191,14 @@ fun ChatScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onBack) { Text("Quay lại") }
             val peer = if (conv?.kind == "dm") conv.members.firstOrNull { it != st.me } else null
-            if (conv != null) Avatar(peer, conv.name, 32.dp, Modifier.padding(end = 10.dp))
-            Text(conv?.name.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Đoạn chat riêng: bấm avatar hoặc tên để xem hồ sơ người kia
+            Row(
+                Modifier.weight(1f).then(if (peer != null) Modifier.clickable { onProfile(peer) } else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (conv != null) Avatar(peer, conv.name, 32.dp, Modifier.padding(end = 10.dp))
+                Text(conv?.name.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (conv?.callable == true) {
                 TextButton({ onCall(conv.id, conv.name, CallKind.Voice) }) { Text("Gọi") }
                 TextButton({ onCall(conv.id, conv.name, CallKind.Video) }) { Text("Video") }
@@ -184,7 +226,7 @@ fun ChatScreen(
         if (conv?.readOnly == true) {
             Box(Modifier.fillMaxWidth().padding(14.dp), Alignment.Center) { Text("Chỉ đọc", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else if (voiceState != VoiceState.Idle) {
-            VoiceBar(voiceState, vm::voiceElapsedMs, onCancel = vm::cancelVoice, onSend = vm::sendVoice)
+            VoiceBar(voiceState, vm::voiceElapsedMs, vm::voicePreviewPath, onCancel = vm::cancelVoice, onStop = vm::stopVoice, onSend = vm::sendVoice, onError = vm::reportNotice)
         } else {
             if (queued.isNotEmpty()) PickStrip(queued, vm::removePick)
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -195,6 +237,8 @@ fun ChatScreen(
                             menu = false
                             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                         })
+                        DropdownMenuItem({ Text("Chụp ảnh") }, onClick = { menu = false; capture(false) })
+                        DropdownMenuItem({ Text("Quay video") }, onClick = { menu = false; capture(true) })
                         DropdownMenuItem({ Text("Tệp") }, onClick = { menu = false; filePicker.launch(arrayOf("*/*")) })
                         DropdownMenuItem({ Text("Ghi âm") }, onClick = { menu = false; startRecording() })
                     }
@@ -206,20 +250,45 @@ fun ChatScreen(
     }
 }
 
-/** Thanh ghi âm thay cho ô soạn: thời gian chạy, Huỷ hoặc Gửi. */
+/**
+ * Thanh ghi âm thay cho ô soạn.
+ * Đang ghi: Huỷ, thời gian, Dừng (để nghe lại), Gửi (gửi luôn).
+ * Đã ghi: Huỷ, Nghe hoặc Tạm dừng, vị trí / tổng, Gửi.
+ */
 @Composable
-private fun VoiceBar(state: VoiceState, elapsed: () -> Long, onCancel: () -> Unit, onSend: () -> Unit) {
+private fun VoiceBar(
+    state: VoiceState, elapsed: () -> Long, previewPath: () -> String?,
+    onCancel: () -> Unit, onStop: () -> Unit, onSend: () -> Unit, onError: (String) -> Unit,
+) {
     var ms by remember { mutableStateOf(0L) }
+    var pos by remember { mutableStateOf(0) }
+    var playing by remember { mutableStateOf(false) }
     LaunchedEffect(state) {
         while (state == VoiceState.Recording) { ms = elapsed(); delay(250) }
         ms = elapsed()
     }
+    val player = remember(state) {
+        if (state == VoiceState.Ready) previewPath()?.let { p -> PreviewPlayer(p) { playing = false; pos = 0 } } else null
+    }
+    DisposableEffect(player) { onDispose { player?.release(); playing = false; pos = 0 } }
+    LaunchedEffect(playing) {
+        while (playing) { pos = player?.positionMs() ?: 0; delay(200) }
+    }
     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onCancel) { Text("Huỷ") }
-        Text(
-            (if (state == VoiceState.Recording) "Đang ghi " else "Đã ghi, đạt giới hạn ") + clock((ms / 1000).toInt()),
-            Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
-        )
+        if (state == VoiceState.Recording) {
+            Text("Đang ghi " + clock((ms / 1000).toInt()), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+            TextButton(onStop) { Text("Dừng") }
+        } else {
+            TextButton(
+                { playing = player?.toggle() == true; if (player?.failed == true) onError("Không phát được bản ghi") },
+                enabled = player != null,
+            ) { Text(if (playing) "Tạm dừng" else "Nghe") }
+            Text(
+                clock(pos / 1000) + " / " + clock((ms / 1000).toInt()),
+                Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         TextButton(onSend) { Text("Gửi") }
     }
 }

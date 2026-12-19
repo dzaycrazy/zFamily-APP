@@ -29,6 +29,7 @@ Phiên:
 - Client phải coi chỉ 401 từ `/api/auth/refresh` là "mất phiên". Lỗi mạng, 429, 5xx khi làm mới là lỗi tạm: giữ token, thử lại.
 - Token lưu bằng AES-256-GCM, khoá trong Android Keystore (`data/auth/KeystoreVault`). Chỉ gọi bằng HTTPS.
 - Thiết bị khác của cùng tài khoản thấy phiên này trong Cài đặt; đổi mật khẩu đăng xuất mọi thiết bị khác.
+- **Thiết bị đăng nhập (v51.110)** [test: `tools/test-devices.js`]: `GET /api/account/sessions` (Bearer) → `{ok, now, ttlMs, devices:[{id, current, app, remember, ip, geo, seen, born, dev:{model, os, run}}]}`. `id` là 16 hex (cùng id với `sid` của FCM), thiết bị hiện tại đứng đầu, `seen`/`born`/`now` theo đồng hồ server (app tính tuổi bằng `now - seen`). Có thể chậm tới vài giây vì server tra vị trí IP cho thiết bị chưa có. `POST /api/account/sessions/logout {id}` → `{ok}`; 404 nếu id không có, là thiết bị hiện tại, hoặc không thuộc tài khoản này. Thiết bị bị đăng xuất mất cả access lẫn refresh token ngay.
 
 ## 2. Realtime: SSE `GET /api/chat/stream` [test]
 
@@ -92,7 +93,9 @@ Các thao tác khác (đều `POST`, JSON, trả `{ok:true,message?}`; lỗi `{o
 
 ## 5. Tệp, ảnh, video, thoại
 
-Xem: `GET /api/chat/image/<id>`, `GET /api/chat/image-thumb/<id>?w=<px>&fmt=webp|jpeg` (ETag, `?orig=1` = gốc), `GET /api/chat/video/<id>` (Range + If-Range, ETag), `GET /api/chat/video-poster/<id>?w=`, `GET /api/chat/voice/<id>`, `GET /api/chat/file/<id>` [test cho `file`]. Tin NSFW bị ẩn trả 403.
+Xem: `GET /api/chat/image-thumb/<id>?w=<px>&fmt=webp|jpeg` (ETag, byte thô; `?orig=1` = ảnh gốc, app dùng cho GIF và trình xem toàn màn hình), `GET /api/chat/video/<id>` (Range + If-Range, ETag), `GET /api/chat/video-poster/<id>?w=`, `GET /api/chat/voice/<id>`, `GET /api/chat/file/<id>` [test cho `file`]. Tin NSFW bị ẩn trả 403.
+
+> `GET /api/chat/image/<id>` là đường của web: trả **JSON** `{ok, data:"data:image/..;base64,..", mime, viewOnce}` (và xoá ảnh xem-một-lần sau khi trả). App KHÔNG được đưa đường này cho Coil — Coil nhận JSON thì giải mã không ra ảnh (lỗi "mất ảnh" ở app trước 0.0.2).
 
 Upload chia khối (dùng cho mọi tệp lớn; 4–16 MB mỗi khối, 3 khối song song, tối đa 400 khối, khối ≤ 16 MB) [test]:
 1. `POST /api/chat/upload-part?k=img|video|file&u=<16–32 hex>&i=<0..>&n=<tổng>` thân = byte thô (`application/octet-stream`). Gửi lại khối cũ được (ghi đè).
@@ -137,3 +140,25 @@ Server **chỉ có Web Push** (VAPID ES256, RFC 8291): `GET /api/push/key` → `
 - Thoại: `POST /api/chat/upload-voice {data(base64), mime:"audio/mp4", duration}` → `voiceId` → `send {voiceId, voiceDuration}`.
 - Server trả 400 khi id đính kèm đã gắn vào tin khác hoặc hết hạn: app đổi khoá upload và tải lại đúng một lần.
 - Test hợp đồng: `tools/test-android-media.js` (`npm run test:androidmedia`).
+
+## Phụ lục: hồ sơ và bạn bè (v51.112) [đọc code]
+
+- Đọc: `GET /api/account/me` (mình), `GET /api/profile/<user>` → `{ok, profile:{user, displayName, avatar, banner, bannerColor, bio, pronouns, createdAt(ms), friendCount, isMe, relation: none|friends|pending_out|pending_in, blockedByMe, blockedMe, status:{text,...}|null, ...}}`; 404 "Không tìm thấy người dùng".
+- Sửa chữ: `POST /api/account/profile {displayName, pronouns, bio}` (tối đa 32/40/650 ký tự Unicode; chuỗi rỗng = xoá trường).
+- Màu bìa: `POST /api/account/banner-color {color:"#RRGGBB"}` (xoá ảnh bìa).
+- Ảnh: `POST /api/account/avatar` và `/api/account/banner` với thân = bytes ảnh thô (server dò loại theo byte đầu; ảnh tĩnh tới 32 MB, ảnh động theo giới hạn riêng; 413 "Ảnh quá nặng"), trả `{ok, url}` (url có `?v=` nên đổi ảnh là đổi URL); `DELETE` cùng đường dẫn để xoá.
+- Bạn bè: `POST /api/friends/request {toUser}`, `/cancel {toUser}`, `/accept {fromUser}`, `/reject {fromUser}`, `DELETE /api/friends/<user>`, `POST /api/friends/block {user}`, `/unblock {user}`. Quan hệ đã có thì server trả 200 với `ok:false` và `message`.
+- Mở chat riêng: `POST /api/chat/conversations/dm {withUser}` → `{ok, conversation:{id}}`; id dạng `dm:<a>:<b>`; chỉ bị chặn khi một trong hai đã chặn nhau (không cần là bạn).
+
+## Phụ lục: tìm người và tạo nhóm (v51.113) [đọc code]
+
+- `GET /api/friends/search?q=` → `{ok, results:[{user, avatar, status: none|friends|pending_outgoing|pending_incoming}]}`; khớp một phần tên đăng nhập, tối đa 15.
+- `GET /api/friends/suggestions` → `{ok, suggestions:[{user, avatar, displayName, bio, banner, bannerColor, mutual, mutualAvatars}]}` (tối đa 30; người chưa có quan hệ, nhiều bạn chung lên trước).
+- `GET /api/friends/list` → `{ok, friends:[{user, avatar, since}], incoming:[{user, avatar}], outgoing:[{user, avatar}]}`.
+- `POST /api/chat/conversations/group {name, members:[user], inviteAI?}` → `{ok, conversation:{id, type:"group", name, members}}`. Tên tối đa 60 (server cắt), không được "giống tài khoản chính thức"; `members` phải là bạn bè của mình (403 nêu tên người đầu tiên không phải bạn); `inviteAI` chỉ owner. App chưa dùng `inviteAI`.
+
+## Phụ lục: đăng ký từ app (v51.114)
+
+- `GET /api/auth/config` (không cần đăng nhập) → `{ok, registerEnabled}`.
+- `POST /api/register {username, email, password, client:"app"}`: thành công → `200 {ok:true, code:"registered"}` KHÔNG đặt cookie (không có `client:"app"` thì như web: cookie + `redirect:true`). Lỗi nghiệp vụ trả **HTTP 200 với `ok:false`** và `code` ∈ `missingFields`, `registerLocked`, `usernameInvalid`, `emailInvalid`, `pwTooShort`, `pwWeak`, `usernameReserved`, `usernameTaken`, `emailTaken` kèm `message` tiếng Việt; Turnstile bật → `403` `captchaRequired|captchaFailed`. Luật: username `^[a-zA-Z0-9_.]{3,20}$` (đã cắt khoảng trắng), email ≤254 theo `EMAIL_RE`, mật khẩu ≥8 + chữ in hoa + chữ số + ký tự không phải chữ/số/khoảng trắng (Unicode). Mật khẩu hiện lưu plaintext trên server (ghi chú sẵn trong `auth.js`, không thuộc phạm vi đợt này).
+- Sau khi tạo, app gọi `POST /api/login {client:"app", remember:true}` để nhận cặp token.

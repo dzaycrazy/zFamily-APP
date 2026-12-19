@@ -116,6 +116,9 @@ class ChatViewModel @Inject constructor(
     /** Gọi sau khi đã có quyền micro. */
     fun startVoice() { if (!voice.start()) _notice.value = "Không mở được micro, có thể đang bận" else _notice.value = null }
     fun cancelVoice() = voice.cancel()
+    /** Dừng ghi để nghe lại trước khi gửi. */
+    fun stopVoice() { if (!voice.stop()) _notice.value = "Đoạn ghi âm quá ngắn" }
+    fun voicePreviewPath(): String? = voice.previewPath()
     fun sendVoice() {
         val m = voice.finish()
         if (m == null) { _notice.value = "Đoạn ghi âm quá ngắn"; return }
@@ -125,6 +128,12 @@ class ChatViewModel @Inject constructor(
     fun addPicks(uris: List<String>) {
         if (uris.isEmpty()) return
         viewModelScope.launch { _notice.value = draftUc.add(cid, uris) }
+    }
+    /** Ảnh/video vừa chụp: chép vào bản nháp rồi xoá tệp tạm của máy ảnh ([path]). */
+    fun addCaptured(uri: String, path: String) {
+        viewModelScope.launch {
+            try { _notice.value = draftUc.add(cid, listOf(uri)) } finally { java.io.File(path).delete() }
+        }
     }
     fun removePick(i: Int) { viewModelScope.launch { draftUc.remove(cid, i) } }
     fun dismissNotice() { _notice.value = null }

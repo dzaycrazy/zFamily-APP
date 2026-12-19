@@ -9,8 +9,11 @@ class MediaUrls(base: String) {
 
     /** Ảnh thu nhỏ WebP; [w] là chiều rộng tối đa (px). */
     fun imageThumb(id: String, w: Int) = "$b/api/chat/image-thumb/${e(id)}?w=$w&fmt=webp"
-    /** Ảnh gốc (GIF phải dùng bản này vì bản thu nhỏ mất hoạt hoạ). */
-    fun image(id: String) = "$b/api/chat/image/${e(id)}"
+    /**
+     * Ảnh gốc dạng byte thô (GIF phải dùng bản này vì bản thu nhỏ mất hoạt hoạ; trình xem toàn màn hình cũng dùng).
+     * KHÔNG dùng `/api/chat/image/<id>`: đường đó trả JSON có ảnh nhúng base64 cho web, Coil giải mã không được nên ảnh báo lỗi / mất.
+     */
+    fun image(id: String) = "$b/api/chat/image-thumb/${e(id)}?orig=1"
     fun video(id: String) = "$b/api/chat/video/${e(id)}"
     fun videoPoster(id: String, w: Int) = "$b/api/chat/video-poster/${e(id)}?w=$w"
     fun voice(id: String) = "$b/api/chat/voice/${e(id)}"

@@ -12,6 +12,12 @@ import org.dzaycrazy.zfamily.next.domain.model.IceConfig
 import org.dzaycrazy.zfamily.next.domain.model.IceServer
 import org.dzaycrazy.zfamily.next.domain.model.IncomingCall
 import org.dzaycrazy.zfamily.next.domain.model.Conv
+import org.dzaycrazy.zfamily.next.domain.model.Device
+import org.dzaycrazy.zfamily.next.domain.model.DeviceText
+import org.dzaycrazy.zfamily.next.domain.model.Person
+import org.dzaycrazy.zfamily.next.domain.model.Profile
+import org.dzaycrazy.zfamily.next.domain.model.Relation
+import org.dzaycrazy.zfamily.next.domain.model.UserProfile
 import org.dzaycrazy.zfamily.next.domain.model.Msg
 
 fun parseConv(o: JsonObject): Conv? {
@@ -108,3 +114,76 @@ fun parseSignal(o: JsonObject?): CallSignal? {
         else -> null
     }
 }
+
+/** Một phần tử của `devices` trong `GET /api/account/sessions`. [now] = giờ server lúc trả lời. */
+fun parseDevice(o: JsonObject, now: Long): Device? {
+    val id = o.str("id")?.takeIf { it.isNotEmpty() } ?: return null
+    val dev = o.obj("dev")
+    val geo = o.obj("geo")
+    val seen = o.lng("seen")
+    return Device(
+        id = id,
+        current = o.bool("current"),
+        app = o.bool("app"),
+        model = dev?.str("model").orEmpty(),
+        os = dev?.str("os").orEmpty(),
+        run = dev?.str("run").orEmpty(),
+        ip = o.str("ip").orEmpty(),
+        place = DeviceText.place(geo?.str("city").orEmpty(), geo?.str("state").orEmpty(), geo?.str("cc").orEmpty()),
+        idleMs = if (seen > 0 && now > 0) (now - seen).coerceAtLeast(0) else -1,
+    )
+}
+
+/** `GET /api/account/me`. Thiếu `user` thì coi như không đọc được. */
+fun parseProfile(o: JsonObject): Profile? {
+    val user = o.str("user")?.takeIf { it.isNotEmpty() } ?: return null
+    return Profile(
+        user = user,
+        displayName = o.str("displayName").orEmpty(),
+        avatar = o.str("avatar").orEmpty(),
+        banner = o.str("banner").orEmpty(),
+        bannerColor = o.str("bannerColor").orEmpty(),
+        bio = o.str("bio").orEmpty(),
+        pronouns = o.str("pronouns").orEmpty(),
+        email = o.str("email").orEmpty(),
+    )
+}
+
+/** `profile` trong `GET /api/profile/<user>`. Thiếu `user` thì coi như không đọc được. */
+fun parseUserProfile(o: JsonObject): UserProfile? {
+    val user = o.str("user")?.takeIf { it.isNotEmpty() } ?: return null
+    return UserProfile(
+        user = user,
+        displayName = o.str("displayName").orEmpty(),
+        avatar = o.str("avatar").orEmpty(),
+        banner = o.str("banner").orEmpty(),
+        bannerColor = o.str("bannerColor").orEmpty(),
+        bio = o.str("bio").orEmpty(),
+        pronouns = o.str("pronouns").orEmpty(),
+        createdAt = o.lng("createdAt"),
+        friendCount = o.lng("friendCount").toInt(),
+        isMe = o.bool("isMe"),
+        relation = Relation.of(o.str("relation")),
+        blockedByMe = o.bool("blockedByMe"),
+        blockedMe = o.bool("blockedMe"),
+        statusText = o.obj("status")?.str("text").orEmpty(),
+    )
+}
+
+/**
+ * Một người ở bốn nơi có hình dạng gần giống nhau: tìm (`status`), gợi ý (`mutual`, `displayName`), bạn bè và lời mời (chỉ `user`, `avatar`).
+ * [relation] truyền vào khi nơi đó mặc định biết quan hệ (bạn bè = Friends, lời mời đến = PendingIn...).
+ */
+fun parsePerson(o: JsonObject, relation: Relation? = null): Person? {
+    val user = o.str("user") ?: return null
+    return Person(
+        user = user,
+        avatar = o.str("avatar").orEmpty(),
+        displayName = o.str("displayName").orEmpty(),
+        relation = relation ?: Relation.of(o.str("status")),
+        mutual = o.lng("mutual").toInt(),
+    )
+}
+
+fun parsePeople(a: JsonArray?, relation: Relation? = null): List<Person> =
+    a.orEmpty().mapNotNull { (it as? JsonObject)?.let { o -> parsePerson(o, relation) } }

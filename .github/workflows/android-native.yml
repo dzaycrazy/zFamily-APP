@@ -2,7 +2,13 @@ name: zFamily Android native (Rust + Kotlin)
 
 # Workflow này nằm trong thư mục Android và chạy khi CHÍNH thư mục Android là gốc repo GitHub (không cần gì ngoài nó).
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Phiên bản app (chỉ chữ cái, chữ số và dấu chấm, vd 0.0.2 hoặc 1.0.0beta). Để trống = zf.version trong Native-App/gradle.properties"
+        required: false
+        default: ""
+        type: string
   push:
     paths:
       - "Core/**"
@@ -62,8 +68,22 @@ jobs:
         with: { gradle-version: "8.10.2" }
       - name: Test đơn vị + APK debug
         working-directory: Native-App
-        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
-      - uses: actions/upload-artifact@v4
+        env:
+          ZF_VERSION: ${{ inputs.version }}
+        run: |
+          ARGS=()
+          if [ -n "$ZF_VERSION" ]; then ARGS+=("-Pzf.version=$ZF_VERSION"); fi
+          gradle --no-daemon "${ARGS[@]}" :app:testDebugUnitTest :app:assembleDebug
+      - name: Đặt tên zFamily.apk
+        run: |
+          set -e
+          mkdir -p dist
+          ls Native-App/app/build/outputs/apk/debug/*.apk
+          [ "$(ls Native-App/app/build/outputs/apk/debug/*.apk | wc -l)" = "1" ]
+          cp Native-App/app/build/outputs/apk/debug/*.apk dist/zFamily.apk
+      # archive: false → tải về đúng tệp zFamily.apk, không bọc trong zip (cần upload-artifact v7; tên artifact = tên tệp)
+      - uses: actions/upload-artifact@v7
         with:
-          name: zfamily-native-debug
-          path: Native-App/app/build/outputs/apk/debug/*.apk
+          path: dist/zFamily.apk
+          archive: false
+          if-no-files-found: error

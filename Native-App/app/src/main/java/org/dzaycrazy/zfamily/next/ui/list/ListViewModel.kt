@@ -1,5 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.list
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,5 +30,9 @@ class ListViewModel @Inject constructor(
     /** Tên của mình, để tìm người kia trong đoạn chat 1-1 (lấy avatar). */
     val me: StateFlow<String> = auth.session.map { (it as? SessionState.LoggedIn)?.me.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
-    init { viewModelScope.launch { refresh() } }
+    private val _loading = MutableStateFlow(true)
+    /** true tới khi lần làm mới đầu tiên xong (thành công hay lỗi); chỉ để vẽ khung chờ khi danh sách còn trống. */
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
+    init { viewModelScope.launch { try { refresh() } finally { _loading.value = false } } }
 }

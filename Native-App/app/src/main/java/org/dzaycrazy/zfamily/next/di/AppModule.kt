@@ -147,6 +147,9 @@ abstract class BindingModule {
     @Binds abstract fun auth(i: AuthRepositoryImpl): AuthRepository
     @Binds abstract fun chat(i: ChatRepositoryImpl): ChatRepository
     @Binds abstract fun call(i: CallRepositoryImpl): CallRepository
+    @Binds abstract fun profile(i: org.dzaycrazy.zfamily.next.data.repo.ProfileRepositoryImpl): org.dzaycrazy.zfamily.next.domain.repo.ProfileRepository
+    @Binds abstract fun friends(i: org.dzaycrazy.zfamily.next.data.repo.FriendRepositoryImpl): org.dzaycrazy.zfamily.next.domain.repo.FriendRepository
+    @Binds abstract fun devices(i: org.dzaycrazy.zfamily.next.data.repo.DeviceRepositoryImpl): org.dzaycrazy.zfamily.next.domain.repo.DeviceRepository
     @Binds abstract fun notifier(i: AndroidNotifier): Notifier
     @Binds abstract fun push(i: org.dzaycrazy.zfamily.next.data.push.FcmRegistry): org.dzaycrazy.zfamily.next.domain.repo.PushRegistry
     @Binds abstract fun files(i: FileDownloader): FileFetcher

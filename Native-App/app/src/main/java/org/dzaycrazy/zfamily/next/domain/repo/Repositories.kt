@@ -7,11 +7,51 @@ import org.dzaycrazy.zfamily.next.domain.model.CallEvent
 import org.dzaycrazy.zfamily.next.domain.model.CallKind
 import org.dzaycrazy.zfamily.next.domain.model.CallSignal
 import org.dzaycrazy.zfamily.next.domain.model.Conv
+import org.dzaycrazy.zfamily.next.domain.model.Device
 import org.dzaycrazy.zfamily.next.domain.model.IceConfig
 import org.dzaycrazy.zfamily.next.domain.model.LoginResult
 import org.dzaycrazy.zfamily.next.domain.model.Msg
 import org.dzaycrazy.zfamily.next.domain.model.PendingMsg
+import org.dzaycrazy.zfamily.next.domain.model.FriendAction
+import org.dzaycrazy.zfamily.next.domain.model.FriendLists
+import org.dzaycrazy.zfamily.next.domain.model.Person
+import org.dzaycrazy.zfamily.next.domain.model.Profile
+import org.dzaycrazy.zfamily.next.domain.model.ProfileImage
+import org.dzaycrazy.zfamily.next.domain.model.UserProfile
 import org.dzaycrazy.zfamily.next.domain.model.SessionState
+
+/** Hồ sơ của chính mình. */
+interface ProfileRepository {
+    suspend fun load(): Profile
+    /** Hồ sơ của [user] như mình thấy (kể cả quan hệ bạn bè và chặn). */
+    suspend fun user(user: String): UserProfile
+    /** Chuỗi rỗng = xoá trường đó. */
+    suspend fun save(displayName: String, pronouns: String, bio: String)
+    /** [hex] dạng "#RRGGBB". Server xoá ảnh bìa khi đặt màu. */
+    suspend fun setBannerColor(hex: String)
+    /** Tải ảnh từ [uri] (content://) lên; trả đường dẫn ảnh mới. */
+    suspend fun uploadImage(kind: ProfileImage, uri: String): String
+    suspend fun removeImage(kind: ProfileImage)
+}
+
+/** Việc với bạn bè và mở đoạn chat riêng. */
+interface FriendRepository {
+    suspend fun act(action: FriendAction, user: String)
+    /** Mở (hoặc lấy) đoạn chat riêng với [user]; trả id đoạn chat. */
+    suspend fun openDm(user: String): String
+    suspend fun search(query: String): List<Person>
+    suspend fun suggestions(): List<Person>
+    suspend fun lists(): FriendLists
+    /** Tạo nhóm từ [members] (chỉ bạn bè); trả id nhóm. */
+    suspend fun createGroup(name: String, members: List<String>): String
+}
+
+/** Thiết bị đang đăng nhập vào tài khoản (màn Thiết bị đăng nhập). */
+interface DeviceRepository {
+    suspend fun list(): List<Device>
+    /** Đăng xuất một thiết bị khác; thiết bị đó mất phiên ngay và không làm mới được token. */
+    suspend fun logout(id: String)
+}
 
 interface AuthRepository {
     val session: StateFlow<SessionState>
@@ -19,6 +59,10 @@ interface AuthRepository {
     suspend fun restore()
     /** [remember] = giữ đăng nhập 90 ngày; không thì 7 ngày. */
     suspend fun login(account: String, password: String, remember: Boolean): LoginResult
+    /** true = đăng ký đang mở, false = tạm khoá, null = không hỏi được máy chủ. */
+    suspend fun registerEnabled(): Boolean?
+    /** Tạo tài khoản rồi đăng nhập luôn (ghi nhớ 90 ngày). Lỗi đăng ký → [org.dzaycrazy.zfamily.next.domain.HttpError] với lời nhắn của server. */
+    suspend fun register(username: String, email: String, password: String): LoginResult
     suspend fun logout()
     /** SSE trả 401 hoặc cuộc gọi API trả 401. */
     suspend fun sessionExpired()
