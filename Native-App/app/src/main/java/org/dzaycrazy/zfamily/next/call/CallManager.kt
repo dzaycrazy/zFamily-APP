@@ -277,11 +277,11 @@ class CallManager @Inject constructor(
         if (ls.sentHeight > 0) "${ls.sentHeight}p${ls.sentFps} · ${ls.availOutKbps} kbps" else null
 
     private fun note(p: CallPlan) = when (p.reason) {
-        CallReason.BadNetwork, CallReason.NetworkCollapsed -> "Mạng yếu, đã giảm xuống ${p.height}p"
-        CallReason.CpuLimited -> "Máy quá tải, đã giảm xuống ${p.height}p"
-        CallReason.DeviceCeiling -> "Giới hạn của máy: ${p.height}p"
-        CallReason.Recovered -> "Mạng tốt hơn, tăng lên ${p.height}p"
-        CallReason.Start -> null
+        CallReason.BAD_NETWORK, CallReason.NETWORK_COLLAPSED -> "Mạng yếu, đã giảm xuống ${p.height}p"
+        CallReason.CPU_LIMITED -> "Máy quá tải, đã giảm xuống ${p.height}p"
+        CallReason.DEVICE_CEILING -> "Giới hạn của máy: ${p.height}p"
+        CallReason.RECOVERED -> "Mạng tốt hơn, tăng lên ${p.height}p"
+        CallReason.START -> null
     }
 
     // ---- kết thúc ----
