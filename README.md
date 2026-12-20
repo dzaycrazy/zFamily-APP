@@ -42,4 +42,4 @@ cd Core && cargo test --offline
 
 ## Giấy phép
 
-Domain công cộng, theo [The Unlicense](LICENSE). Dùng, sửa, bán thế nào cũng được.
+[MIT](LICENSE). Được dùng, sửa, phát hành lại, nhưng phải giữ nguyên tên tác giả dzaycrazy và thông báo bản quyền trong mọi bản sao.
