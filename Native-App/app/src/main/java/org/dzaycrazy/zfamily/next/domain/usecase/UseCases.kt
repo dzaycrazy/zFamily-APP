@@ -160,3 +160,7 @@ class RegisterUseCase @Inject constructor(private val auth: AuthRepository) {
 class RegistrationOpenUseCase @Inject constructor(private val auth: AuthRepository) {
     suspend operator fun invoke(): Boolean? = auth.registerEnabled()
 }
+
+class ForgotPasswordUseCase @Inject constructor(private val auth: AuthRepository) {
+    suspend operator fun invoke(account: String) = auth.forgotPassword(account.trim())
+}

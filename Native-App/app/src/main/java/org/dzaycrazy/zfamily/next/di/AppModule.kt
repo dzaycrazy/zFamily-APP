@@ -145,6 +145,7 @@ object AppModule {
 @InstallIn(SingletonComponent::class)
 abstract class BindingModule {
     @Binds abstract fun auth(i: AuthRepositoryImpl): AuthRepository
+    @Binds abstract fun authLang(i: org.dzaycrazy.zfamily.next.data.repo.AuthLangRepositoryImpl): org.dzaycrazy.zfamily.next.domain.repo.AuthLangRepository
     @Binds abstract fun chat(i: ChatRepositoryImpl): ChatRepository
     @Binds abstract fun call(i: CallRepositoryImpl): CallRepository
     @Binds abstract fun profile(i: org.dzaycrazy.zfamily.next.data.repo.ProfileRepositoryImpl): org.dzaycrazy.zfamily.next.domain.repo.ProfileRepository

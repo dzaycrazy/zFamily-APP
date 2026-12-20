@@ -63,9 +63,20 @@ interface AuthRepository {
     suspend fun registerEnabled(): Boolean?
     /** Tạo tài khoản rồi đăng nhập luôn (ghi nhớ 90 ngày). Lỗi đăng ký → [org.dzaycrazy.zfamily.next.domain.HttpError] với lời nhắn của server. */
     suspend fun register(username: String, email: String, password: String): LoginResult
+    /** Gửi yêu cầu quên mật khẩu (server chỉ ghi nhận cho quản trị viên, không cho biết tài khoản có tồn tại). Lỗi → [org.dzaycrazy.zfamily.next.domain.HttpError] / [org.dzaycrazy.zfamily.next.domain.NetworkError]. */
+    suspend fun forgotPassword(account: String)
     suspend fun logout()
     /** SSE trả 401 hoặc cuộc gọi API trả 401. */
     suspend fun sessionExpired()
+}
+
+/** Ngôn ngữ của màn mở app / đăng nhập / đăng ký / quên mật khẩu, chọn theo nước của người dùng (server tra IP, app chỉ nhận mã nước). */
+interface AuthLangRepository {
+    val lang: StateFlow<org.dzaycrazy.zfamily.next.domain.model.AuthLang>
+    /** false cho tới khi biết ngôn ngữ: đã đọc bản nhớ từ lần trước, hoặc hỏi server xong / hết giờ. Màn mở app đợi cờ này để không nháy sai ngôn ngữ. */
+    val settled: StateFlow<Boolean>
+    /** Hỏi server nước của máy; thành công thì nhớ lại cho lần mở sau. Gọi nhiều lần được: đã có kết quả thì không hỏi lại. */
+    suspend fun refresh()
 }
 
 /** Room là nguồn sự thật duy nhất: UI chỉ quan sát Flow, mạng chỉ ghi vào Room. */

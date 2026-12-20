@@ -1,6 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,7 +28,10 @@ import org.dzaycrazy.zfamily.next.domain.model.ProfileText
 import org.dzaycrazy.zfamily.next.ui.media.AvatarUrl
 import org.dzaycrazy.zfamily.next.ui.media.LocalMediaEnv
 
-/** Đầu hồ sơ dùng chung: ảnh bìa (hoặc màu bìa), avatar, tên, @user, tiểu sử, rồi [content] (số liệu, nút) bên dưới. */
+/**
+ * Đầu hồ sơ dùng chung: ảnh bìa (hoặc màu bìa), avatar, tên, @user, tiểu sử, rồi [content] (số liệu, nút) bên dưới.
+ * [onBannerClick] / [onAvatarClick] (nếu có) mở trình xem ảnh to, như bấm banner/avatar ở popup hồ sơ của web.
+ */
 @Composable
 fun ProfileHeader(
     banner: String,
@@ -36,13 +40,15 @@ fun ProfileHeader(
     name: String,
     handle: String,
     bio: String,
+    onBannerClick: (() -> Unit)? = null,
+    onAvatarClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val env = LocalMediaEnv.current
     val ctx = LocalContext.current
     val tint = ProfileText.bannerColor(bannerColor)?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceVariant
     Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(120.dp).background(tint)) {
+        Box(Modifier.fillMaxWidth().height(120.dp).background(tint).then(if (onBannerClick != null) Modifier.clickable(onClick = onBannerClick) else Modifier)) {
             if (banner.isNotEmpty()) AsyncImage(
                 model = ImageRequest.Builder(ctx).data(env.urls.resolve(banner)).build(),
                 contentDescription = null,
@@ -54,7 +60,8 @@ fun ProfileHeader(
         // Avatar nhô xuống dưới ảnh bìa; viền cùng màu nền để tách khỏi ảnh bìa
         Box(
             Modifier.align(Alignment.BottomStart).offset(y = 36.dp).padding(start = 16.dp)
-                .clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(3.dp),
+                .clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(3.dp)
+                .then(if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick) else Modifier),
         ) { AvatarUrl(avatar, name, 72.dp) }
     }
     Spacer(Modifier.height(44.dp))

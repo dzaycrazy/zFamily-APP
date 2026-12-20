@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -26,51 +27,93 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dzaycrazy.zfamily.next.domain.model.FriendAction
 import org.dzaycrazy.zfamily.next.domain.model.ProfileText
 import org.dzaycrazy.zfamily.next.domain.model.Relation
 import org.dzaycrazy.zfamily.next.domain.model.UserProfile
 import org.dzaycrazy.zfamily.next.domain.model.UserProfileText
+import org.dzaycrazy.zfamily.next.ui.kit.ZfNotice
 import org.dzaycrazy.zfamily.next.ui.settings.ProfileHeader
 
 /** Hồ sơ người khác (hoặc của mình khi mở từ đoạn chat): thông tin công khai và các việc theo quan hệ bạn bè. */
 @Composable
-fun UserProfileScreen(onBack: () -> Unit, onEdit: () -> Unit, onOpenChat: (String) -> Unit, vm: UserProfileViewModel = hiltViewModel()) {
+fun UserProfileScreen(
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onOpenChat: (String) -> Unit,
+    onZoom: (kind: String, src: String, name: String) -> Unit = { _, _, _ -> },
+    vm: UserProfileViewModel = hiltViewModel(),
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<FriendAction?>(null) }
+    var more by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf(false) }
+    var share by remember { mutableStateOf(false) }
+    var qr by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") }
+    val clipboard = LocalClipboardManager.current
+    LaunchedEffect(notice) { if (notice.isNotEmpty()) { delay(2200); notice = "" } }
     LaunchedEffect(Unit) { vm.chat.collect(onOpenChat) }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onBack) { Text("Quay lại") }
-            Text("@" + vm.user, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (ui.profile != null) TextButton({ vm.load() }, enabled = !ui.loading) { Text("Tải lại") }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onBack) { Text("Quay lại") }
+                Text("@" + vm.user, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (ui.profile != null) TextButton({ vm.load() }, enabled = !ui.loading) { Text("Tải lại") }
+                if (ui.profile != null) TextButton({ more = true }) { Text("Thêm") }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        val p = ui.profile
-        when {
-            p == null && ui.loading -> ProfileSkeleton()
-            p == null -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(ui.error ?: "Không tải được hồ sơ", color = MaterialTheme.colorScheme.error)
-                TextButton({ vm.load() }) { Text("Tải lại") }
-            }
-            else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                ProfileHeader(p.banner, p.bannerColor, p.avatar, ProfileText.nameOf(p.displayName, p.user), ProfileText.handleOf(p.user, p.pronouns), p.bio) {
-                    UserProfileText.stats(p).takeIf { it.isNotEmpty() }?.let {
-                        Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (p.statusText.isNotBlank()) Text(p.statusText.trim(), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+            val p = ui.profile
+            when {
+                p == null && ui.loading -> ProfileSkeleton()
+                p == null -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(ui.error ?: "Không tải được hồ sơ", color = MaterialTheme.colorScheme.error)
+                    TextButton({ vm.load() }) { Text("Tải lại") }
                 }
-                ui.actionError?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), color = MaterialTheme.colorScheme.error) }
-                Actions(p, busy = ui.busy, onEdit = onEdit, onMessage = vm::message, onAct = vm::act, onConfirm = { confirm = it })
+                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    val shownName = ProfileText.nameOf(p.displayName, p.user)
+                    ProfileHeader(
+                        p.banner, p.bannerColor, p.avatar, shownName, ProfileText.handleOf(p.user, p.pronouns), p.bio,
+                        onBannerClick = if (p.banner.isNotEmpty()) ({ onZoom("banner", p.banner, shownName) }) else null,
+                        onAvatarClick = { onZoom("avatar", p.avatar, shownName) },
+                    ) {
+                        UserProfileText.stats(p).takeIf { it.isNotEmpty() }?.let {
+                            Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (p.statusText.isNotBlank()) Text(p.statusText.trim(), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    ui.actionError?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), color = MaterialTheme.colorScheme.error) }
+                    Actions(p, busy = ui.busy, onEdit = onEdit, onMessage = vm::message, onAct = vm::act, onConfirm = { confirm = it })
+                    ProfileTabsPane(shownName)
+                }
             }
         }
+        ZfNotice(notice, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 
+    ui.profile?.let { p ->
+        val shownName = ProfileText.nameOf(p.displayName, p.user)
+        if (more) {
+            ProfileMoreSheet(
+                onDismiss = { more = false },
+                onCopyName = { more = false; clipboard.setText(AnnotatedString(p.user)); notice = "Đã sao chép" },
+                onShare = { more = false; share = true },
+                onQr = { more = false; qr = true },
+                onReport = { more = false; report = true },
+            )
+        }
+        if (report) ReportSheet(onDismiss = { report = false }, onSend = { report = false; notice = "Đã gửi báo cáo" })
+        if (share) ShareProfileSheet(p.user, onDismiss = { share = false }, onNotice = { notice = it })
+        if (qr) QrSheet(p.user, shownName, onDismiss = { qr = false }, onNotice = { notice = it })
+    }
     confirm?.let { a ->
         AlertDialog(
             onDismissRequest = { confirm = null },

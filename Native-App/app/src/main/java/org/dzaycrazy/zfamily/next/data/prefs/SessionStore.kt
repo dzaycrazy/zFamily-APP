@@ -26,6 +26,7 @@ class SessionStore @Inject constructor(private val ds: DataStore<Preferences>) {
     private val pushToken = stringPreferencesKey("push_token")
     private val pushUser = stringPreferencesKey("push_user")
     private val pushAt = longPreferencesKey("push_at")
+    private val authLangKey = stringPreferencesKey("auth_lang")
 
     suspend fun me(): String? = ds.data.first()[me]
     suspend fun setMe(v: String?) { ds.edit { if (v == null) it.remove(me) else it[me] = v } }
@@ -63,6 +64,10 @@ class SessionStore @Inject constructor(private val ds: DataStore<Preferences>) {
     }
     suspend fun setPushReg(r: PushReg) { ds.edit { it[pushToken] = r.token; it[pushUser] = r.user; it[pushAt] = r.at } }
     suspend fun clearPushReg() { ds.edit { it.remove(pushToken); it.remove(pushUser); it.remove(pushAt) } }
+
+    /** Ngôn ngữ màn đăng nhập lần trước (mã "vi"/"en"/"ja"), để lần mở sau hiện đúng ngay không đợi server. Giữ khi đăng xuất. */
+    suspend fun authLang(): String? = ds.data.first()[authLangKey]
+    suspend fun setAuthLang(v: String) { ds.edit { it[authLangKey] = v } }
 
     /** Đăng xuất: xoá tài khoản, giữ mã cài đặt và cài đặt gọi. */
     suspend fun clearAccount() { ds.edit { it.remove(me) } }

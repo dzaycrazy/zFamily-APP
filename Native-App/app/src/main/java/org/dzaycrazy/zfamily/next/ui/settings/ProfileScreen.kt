@@ -26,16 +26,34 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dzaycrazy.zfamily.next.domain.model.ProfileText
+import org.dzaycrazy.zfamily.next.ui.profile.ProfileUiExtras
 
 /** Tab Hồ sơ: ảnh bìa, avatar, tên, tiểu sử của chính mình và lối vào Cài đặt, Thiết bị đăng nhập, Đăng xuất. */
 @Composable
-fun ProfileScreen(onEdit: () -> Unit, onSettings: () -> Unit, onDevices: () -> Unit, onLogout: () -> Unit, vm: ProfileViewModel = hiltViewModel()) {
+fun ProfileScreen(
+    onEdit: () -> Unit,
+    onSettings: () -> Unit,
+    onDevices: () -> Unit,
+    onLogout: () -> Unit,
+    onScanQr: () -> Unit = {},
+    onBirthday: () -> Unit = {},
+    onCrop: (kind: String) -> Unit = {},
+    onZoom: (kind: String, src: String, name: String) -> Unit = { _, _, _ -> },
+    vm: ProfileViewModel = hiltViewModel(),
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var confirmLogout by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
         val p = ui.profile
-        if (p != null) ProfileHeader(p.banner, p.bannerColor, p.avatar, ProfileText.name(p), ProfileText.handle(p), p.bio)
+        if (p != null) {
+            val name = ProfileText.name(p)
+            ProfileHeader(
+                p.banner, p.bannerColor, p.avatar, name, ProfileText.handle(p), p.bio,
+                onBannerClick = if (p.banner.isNotEmpty()) ({ onZoom("banner", p.banner, name) }) else null,
+                onAvatarClick = { onZoom("avatar", p.avatar, name) },
+            )
+        }
         ui.error?.let {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
@@ -44,6 +62,13 @@ fun ProfileScreen(onEdit: () -> Unit, onSettings: () -> Unit, onDevices: () -> U
         }
         if (p == null && ui.error == null) Text("Đang tải", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        if (p != null) {
+            ProfileUiExtras(
+                user = p.user, name = ProfileText.name(p), hasBanner = p.banner.isNotEmpty(),
+                onScanQr = onScanQr, onBirthday = onBirthday, onCrop = onCrop,
+                onZoomBanner = { onZoom("banner", p.banner, ProfileText.name(p)) },
+            )
+        }
         NavRow("Sửa hồ sơ", onEdit)
         NavRow("Cài đặt", onSettings)
         NavRow("Thiết bị đăng nhập", onDevices)

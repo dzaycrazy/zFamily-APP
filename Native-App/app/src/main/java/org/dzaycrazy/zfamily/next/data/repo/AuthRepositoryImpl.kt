@@ -18,6 +18,7 @@ import org.dzaycrazy.zfamily.next.data.remote.ZfRemote
 import org.dzaycrazy.zfamily.next.domain.HttpError
 import org.dzaycrazy.zfamily.next.domain.NetworkError
 import org.dzaycrazy.zfamily.next.domain.model.LoginResult
+import org.dzaycrazy.zfamily.next.domain.model.LogoutReason
 import org.dzaycrazy.zfamily.next.domain.model.SessionState
 import org.dzaycrazy.zfamily.next.domain.repo.AuthRepository
 import org.dzaycrazy.zfamily.next.domain.repo.Notifier
@@ -48,7 +49,7 @@ class AuthRepositoryImpl @Inject constructor(
         if (state.value !is SessionState.Unknown) return@withLock
         if (!tokens.hasSession()) {
             // có token nhưng refresh đã quá hạn (bỏ app quá 7 hoặc 90 ngày): nói rõ lý do thay vì về đăng nhập im lặng
-            if (tokens.snapshot() != null) wipe("Phiên đã hết hạn") else state.value = SessionState.LoggedOut()
+            if (tokens.snapshot() != null) wipe(LogoutReason.Expired) else state.value = SessionState.LoggedOut()
             return@withLock
         }
         val cached = store.me()
@@ -57,7 +58,7 @@ class AuthRepositoryImpl @Inject constructor(
             store.setMe(me)
             state.value = SessionState.LoggedIn(me)
         } catch (e: HttpError) {
-            if (e.code == 401) wipe("Phiên đã hết hạn") else state.value = cached?.let { SessionState.LoggedIn(it) } ?: SessionState.LoggedOut()
+            if (e.code == 401) wipe(LogoutReason.Expired) else state.value = cached?.let { SessionState.LoggedIn(it) } ?: SessionState.LoggedOut()
         } catch (_: NetworkError) {
             // có phiên nhưng chưa gọi được server: vào app bằng dữ liệu đã lưu, SSE sẽ tự nối lại
             state.value = cached?.let { SessionState.LoggedIn(it) } ?: SessionState.LoggedOut()
@@ -82,16 +83,18 @@ class AuthRepositoryImpl @Inject constructor(
         return login(username, password, true)
     }
 
+    override suspend fun forgotPassword(account: String) = remote.forgotPassword(account)
+
     override suspend fun logout() {
         push.forget(unregisterServer = true) // trước khi đăng xuất: cần còn quyền để báo server xoá token
         remote.logout()
         wipe(null)
     }
 
-    override suspend fun sessionExpired() = wipe("Phiên đã hết hạn")
+    override suspend fun sessionExpired() = wipe(LogoutReason.Expired)
 
     /** Xoá mọi thứ thuộc về tài khoản: token, tên, và bản sao tin nhắn/hàng đợi trong Room. */
-    private suspend fun wipe(reason: String?) {
+    private suspend fun wipe(reason: LogoutReason?) {
         push.forget(unregisterServer = false)
         tokens.clear()
         store.clearAccount()

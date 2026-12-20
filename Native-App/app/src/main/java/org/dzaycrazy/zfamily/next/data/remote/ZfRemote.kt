@@ -95,6 +95,17 @@ class ZfRemote @Inject constructor(private val api: ZfApi) : UploadTransport {
         exec { api.authConfig() }.okOrThrow().let { if (it["registerEnabled"] == null) null else it.bool("registerEnabled") }
     } catch (e: NetworkError) { null } catch (e: HttpError) { null }
 
+    /** Nước của máy (server tra IP, chỉ trả mã nước và mã ngôn ngữ) → (cc, lang). null = không hỏi được hoặc server không biết nước. */
+    suspend fun locale(): Pair<String, String>? = try {
+        val j = exec { api.authLocale() }.okOrThrow()
+        val cc = j.str("cc").orEmpty()
+        if (cc.isBlank()) null else cc to j.str("lang").orEmpty()
+    } catch (e: NetworkError) { null } catch (e: HttpError) { null }
+
+    suspend fun forgotPassword(account: String) {
+        exec { api.forgot(buildJsonObject { put("account", account) }) }.okOrThrow()
+    }
+
     /** `client:"app"` → server tạo tài khoản mà không đặt cookie; app tự đăng nhập ngay sau đó. Lỗi → [HttpError] với lời nhắn và `errorCode` của server. */
     suspend fun register(username: String, email: String, password: String) {
         exec { api.register(buildJsonObject { put("username", username); put("email", email); put("password", password); put("client", "app") }) }.okOrThrow()

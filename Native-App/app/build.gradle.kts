@@ -105,6 +105,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
 
+    // Mã hoá mã QR hồ sơ (View Java `QrView`); chỉ phần ghi, không dùng phần đọc ảnh của ZXing
+    implementation("com.google.zxing:core:3.5.3")
+
     // WebRTC (bản dựng sẵn của Stream, nhận cập nhật đều; cách thay bằng bản khác: xem Docs/ARCHITECTURE.md mục 6)
     implementation("io.getstream:stream-webrtc-android:1.3.9")
 

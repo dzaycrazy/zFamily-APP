@@ -17,6 +17,8 @@ import retrofit2.http.Query
  */
 interface ZfApi {
     @GET("api/auth/config") suspend fun authConfig(): Response<JsonObject>
+    @GET("api/auth/locale") suspend fun authLocale(): Response<JsonObject>
+    @POST("api/auth/forgot") suspend fun forgot(@Body body: JsonObject): Response<JsonObject>
     @POST("api/register") suspend fun register(@Body body: JsonObject): Response<JsonObject>
     @POST("api/login") suspend fun login(@Body body: JsonObject): Response<JsonObject>
     @POST("api/logout") suspend fun logout(@Body body: JsonObject): Response<JsonObject>

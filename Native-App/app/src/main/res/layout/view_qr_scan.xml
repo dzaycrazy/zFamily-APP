@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màn quét mã QR (chỉ phần nhìn): nền đen thay chỗ xem trước camera, lớp phủ khung quét và dòng hướng dẫn.
+     Xem trước camera và đọc mã gắn vào @id/qr_preview ở giai đoạn logic. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <FrameLayout
+        android:id="@+id/qr_preview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <org.dzaycrazy.zfamily.next.ui.widget.ScanFrameView
+        android:id="@+id/qr_frame"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/qr_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="32dp"
+        android:layout_marginEnd="32dp"
+        android:layout_marginBottom="132dp"
+        android:gravity="center"
+        android:text="@string/qr_scan_hint"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp" />
+</FrameLayout>

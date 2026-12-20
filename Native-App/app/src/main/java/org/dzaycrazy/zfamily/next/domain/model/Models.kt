@@ -41,10 +41,13 @@ data class PendingMsg(
     val media: List<LocalMedia> = emptyList(),
 )
 
+/** Vì sao về màn đăng nhập (null = người dùng tự đăng xuất / chưa từng đăng nhập). Chữ hiển thị nằm ở [AuthStrings]. */
+enum class LogoutReason { Expired }
+
 sealed interface SessionState {
     /** Chưa biết (đang mở app). */
     data object Unknown : SessionState
-    data class LoggedOut(val reason: String? = null) : SessionState
+    data class LoggedOut(val reason: LogoutReason? = null) : SessionState
     data class LoggedIn(val me: String) : SessionState
 }
 
