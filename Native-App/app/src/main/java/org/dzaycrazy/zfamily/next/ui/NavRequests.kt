@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import org.dzaycrazy.zfamily.next.data.prefs.SessionStore
+import org.dzaycrazy.zfamily.next.domain.model.CallKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,9 @@ import javax.inject.Singleton
 sealed interface NavRequest {
     data class OpenChat(val cid: String) : NavRequest
     data object AnswerCall : NavRequest
+
+    /** Nút gọi 1-1 của web (cầu `ZFNative`): cuộc gọi chạy bằng lõi native, không bằng WebRTC của WebView. */
+    data class StartCall(val cid: String, val kind: CallKind, val peer: String) : NavRequest
 }
 
 @Singleton

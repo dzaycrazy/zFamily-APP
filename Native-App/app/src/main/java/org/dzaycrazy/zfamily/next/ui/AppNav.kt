@@ -58,7 +58,9 @@ import org.dzaycrazy.zfamily.next.ui.settings.EditProfileScreen
 import org.dzaycrazy.zfamily.next.ui.settings.SettingsScreen
 import org.dzaycrazy.zfamily.next.ui.settings.pages.SettingsHubScreen
 import org.dzaycrazy.zfamily.next.ui.settings.pages.SettingsPageScreen
+import org.dzaycrazy.zfamily.next.ui.web.ZfWebShell
 
+private const val WEB = "web"
 private const val LIST = "list"
 private const val CHAT = "chat/{cid}"
 private const val SETTINGS = "settings"
@@ -145,20 +147,22 @@ fun AppNav(
                 val callUi by call.ui.collectAsStateWithLifecycle()
                 LaunchedEffect(req) {
                     when (val r = req) {
-                        is NavRequest.OpenChat -> {
-                            nav.navigate("chat/" + Uri.encode(r.cid)) { launchSingleTop = true }
-                            navVm.requests.consume(r)
-                        }
+                        is NavRequest.OpenChat -> Unit // do ZfWebShell mở trong web khi trang đã tải
                         NavRequest.AnswerCall -> {
                             // Nếu cuộc gọi đã kết thúc trước khi app kịp mở thì bỏ qua
                             if (callUi.phase == CallPhase.Incoming) withPermissions(callUi.kind) { call.accept() }
                             navVm.requests.consume(NavRequest.AnswerCall)
                         }
+                        is NavRequest.StartCall -> {
+                            withPermissions(r.kind) { call.start(r.cid, r.kind, r.peer) }
+                            navVm.requests.consume(r)
+                        }
                         null -> Unit
                     }
                 }
 
-                NavHost(nav, startDestination = LIST) {
+                NavHost(nav, startDestination = WEB) {
+                    composable(WEB) { ZfWebShell() }
                     composable(LIST) {
                         MainScreen(
                             onOpenChat = { nav.navigate("chat/" + Uri.encode(it)) },
