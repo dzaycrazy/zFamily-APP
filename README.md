@@ -39,3 +39,7 @@ Chỉ gồm chữ cái, chữ số và dấu chấm: `0.0.2`, `0.1.0`, `1.0.0bet
 ```
 cd Core && cargo test --offline
 ```
+
+## Giấy phép
+
+Domain công cộng, theo [The Unlicense](LICENSE). Dùng, sửa, bán thế nào cũng được.
