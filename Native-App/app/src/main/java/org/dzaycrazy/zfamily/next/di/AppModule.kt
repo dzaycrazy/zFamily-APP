@@ -26,6 +26,7 @@ import org.dzaycrazy.zfamily.next.data.local.ConvDao
 import org.dzaycrazy.zfamily.next.data.local.MsgDao
 import org.dzaycrazy.zfamily.next.data.local.OutboxDao
 import org.dzaycrazy.zfamily.next.data.local.MIGRATION_1_2
+import org.dzaycrazy.zfamily.next.data.local.MIGRATION_2_3
 import org.dzaycrazy.zfamily.next.data.local.ZfDatabase
 import org.dzaycrazy.zfamily.next.data.auth.AuthInterceptor
 import org.dzaycrazy.zfamily.next.data.auth.HttpRefresher
@@ -37,6 +38,7 @@ import org.dzaycrazy.zfamily.next.data.auth.TokenStorage
 import coil.ImageLoader
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
+import coil.decode.SvgDecoder
 import coil.decode.VideoFrameDecoder
 import org.dzaycrazy.zfamily.next.data.media.DraftStore
 import org.dzaycrazy.zfamily.next.data.media.FileDownloader
@@ -116,6 +118,7 @@ object AppModule {
         .components {
             if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
             add(VideoFrameDecoder.Factory()) // khung hình đầu của video chờ gửi (poster của video đã gửi do server tạo)
+            add(SvgDecoder.Factory()) // sticker dựng sẵn
         }
         .build()
 
@@ -125,7 +128,7 @@ object AppModule {
     @Provides @Singleton fun api(r: Retrofit): ZfApi = r.create(ZfApi::class.java)
 
     @Provides @Singleton
-    fun database(@ApplicationContext c: Context): ZfDatabase = Room.databaseBuilder(c, ZfDatabase::class.java, "zfamily.db").addMigrations(MIGRATION_1_2).build()
+    fun database(@ApplicationContext c: Context): ZfDatabase = Room.databaseBuilder(c, ZfDatabase::class.java, "zfamily.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
 
     @Provides fun convDao(db: ZfDatabase): ConvDao = db.convs()
     @Provides fun msgDao(db: ZfDatabase): MsgDao = db.msgs()

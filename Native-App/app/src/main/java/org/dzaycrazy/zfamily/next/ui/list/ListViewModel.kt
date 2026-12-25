@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.dzaycrazy.zfamily.next.domain.model.Conv
+import org.dzaycrazy.zfamily.next.domain.model.Presence
 import org.dzaycrazy.zfamily.next.domain.model.SessionState
 import org.dzaycrazy.zfamily.next.domain.repo.AuthRepository
 import org.dzaycrazy.zfamily.next.domain.usecase.ObserveConnectionUseCase
@@ -27,6 +28,7 @@ class ListViewModel @Inject constructor(
 ) : ViewModel() {
     val convs: StateFlow<List<Conv>> = observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val connected: StateFlow<Boolean> = connection()
+    val presence: StateFlow<Map<String, Presence>> = observe.presence().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     /** Tên của mình, để tìm người kia trong đoạn chat 1-1 (lấy avatar). */
     val me: StateFlow<String> = auth.session.map { (it as? SessionState.LoggedIn)?.me.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 

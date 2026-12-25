@@ -1,5 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.search
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -69,7 +71,7 @@ fun SearchScreen(onOpenUser: (String) -> Unit = {}) {
                 placeholder = { Text("Tìm kiếm") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { run(input) }),
-                trailingIcon = if (input.isNotEmpty()) ({ TextButton({ input = ""; submitted = "" }) { Text("Xoá") } }) else null,
+                trailingIcon = if (input.isNotEmpty()) ({ TextButton({ input = ""; submitted = "" }) { Text("Xoá") } }) else null, colors = zfFieldColors(),
             )
             if (input.isNotEmpty()) TextButton({ input = ""; submitted = "" }) { Text("Huỷ") }
         }
@@ -120,7 +122,7 @@ private fun Results(tab: Int, onTab: (Int) -> Unit, onOpenUser: (String) -> Unit
                         label, Modifier.padding(vertical = 12.dp), maxLines = 1, style = MaterialTheme.typography.labelLarge,
                         color = if (i == tab) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    HorizontalDivider(thickness = if (i == tab) 2.dp else 1.dp, color = if (i == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(thickness = if (i == tab) 2.dp else 1.dp, color = if (i == tab) MaterialTheme.colorScheme.primary else Color.Transparent)
                 }
             }
         }

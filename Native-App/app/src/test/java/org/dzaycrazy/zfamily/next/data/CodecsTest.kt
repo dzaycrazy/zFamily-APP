@@ -1,12 +1,15 @@
 package org.dzaycrazy.zfamily.next.data
 
 import org.dzaycrazy.zfamily.next.data.local.decodeAtts
+import org.dzaycrazy.zfamily.next.data.local.decodeExtra
 import org.dzaycrazy.zfamily.next.data.local.decodeMedia
 import org.dzaycrazy.zfamily.next.data.local.encodeAtts
+import org.dzaycrazy.zfamily.next.data.local.encodeExtra
 import org.dzaycrazy.zfamily.next.data.local.encodeMedia
 import org.dzaycrazy.zfamily.next.domain.model.AttKind
 import org.dzaycrazy.zfamily.next.domain.model.Attachment
 import org.dzaycrazy.zfamily.next.domain.model.LocalMedia
+import org.dzaycrazy.zfamily.next.domain.model.MsgExtra
 import org.dzaycrazy.zfamily.next.domain.model.label
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -62,6 +65,29 @@ class CodecsTest {
         assertEquals("Tệp", listOf(Attachment(AttKind.File, "a")).label())
         assertEquals("3 ảnh", List(3) { Attachment(AttKind.Image, "a$it") }.label())
         assertEquals("2 tệp đính kèm", listOf(Attachment(AttKind.Image, "a"), Attachment(AttKind.File, "b")).label())
+    }
+
+    @Test
+    fun extrasRoundTrip() {
+        val all = listOf(
+            MsgExtra.SystemEvent("add", targets = listOf("lan", "khoa")),
+            MsgExtra.SystemEvent("rename", name = "Gia đình, \"mới\""),
+            MsgExtra.SystemEvent("disappear", seconds = 3600),
+            MsgExtra.SystemEvent("transfer", targets = listOf("lan"), auto = true),
+            MsgExtra.CallLog(true, "missed"),
+            MsgExtra.CallLog(false, "ended", 75),
+            MsgExtra.GroupCall(true, ended = false),
+            MsgExtra.Sticker("wolf", "hi"),
+            MsgExtra.Card("Chúc mừng", "dòng 1\ndòng 2"),
+            MsgExtra.Contact("lan"),
+            MsgExtra.Location(10.5, 106.25, live = true, ended = true, expiresAt = 1_700_000_000_000),
+            MsgExtra.Official(true, "Cập nhật"),
+        )
+        all.forEach { assertEquals(it, decodeExtra(encodeExtra(it))) }
+        assertNull(encodeExtra(null))
+        assertNull(decodeExtra(""))
+        assertNull(decodeExtra("lạ\u001Fx"))
+        assertNull(decodeExtra("loc\u001Fa\u001Fb"))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.settings
 
+import androidx.compose.ui.graphics.Color
 import org.dzaycrazy.zfamily.next.ui.skeleton.ListSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,14 +42,14 @@ fun DevicesScreen(onBack: () -> Unit, vm: DevicesViewModel = hiltViewModel()) {
             Text("Thiết bị đăng nhập", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             TextButton({ vm.load() }, enabled = !ui.loading) { Text("Tải lại") }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Color.Transparent)
         ui.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
         when {
             ui.loading && ui.devices.isEmpty() -> ListSkeleton(rows = 4)
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 items(ui.devices, key = { it.id }) { d ->
                     DeviceRow(d, busy = d.id in ui.busy, onLogout = { confirm = d })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(color = Color.Transparent)
                 }
             }
         }

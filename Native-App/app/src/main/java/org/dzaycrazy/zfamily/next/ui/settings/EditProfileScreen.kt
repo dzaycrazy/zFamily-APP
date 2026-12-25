@@ -1,5 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.settings
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
+import androidx.compose.ui.graphics.Color
 import org.dzaycrazy.zfamily.next.ui.skeleton.ProfileSkeleton
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,7 +60,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: EditProfileViewModel = hiltViewMod
             Text("Sửa hồ sơ", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             TextButton({ vm.save() }, enabled = ui.canSave) { Text(if (ui.saving) "Đang lưu" else "Lưu") }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Color.Transparent)
 
         if (!ui.loaded) {
             if (ui.loading) ProfileSkeleton(withFields = true)
@@ -82,7 +84,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: EditProfileViewModel = hiltViewMod
                 CountedField("Đại từ", ui.pronouns, ProfileForm.PRONOUNS_MAX, vm::setPronouns, singleLine = true)
                 CountedField("Tiểu sử", ui.bio, ProfileForm.BIO_MAX, vm::setBio, singleLine = false)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = Color.Transparent)
             ImageRow("Ảnh đại diện", has = ui.avatar.isNotEmpty(), busy = ui.busy == ProfileImage.Avatar, enabled = !ui.working,
                 onPick = { pickAvatar.launch(imagesOnly) }, onRemove = { vm.remove(ProfileImage.Avatar) })
             ImageRow("Ảnh bìa", has = ui.banner.isNotEmpty(), busy = ui.busy == ProfileImage.Banner, enabled = !ui.working,
@@ -92,7 +94,7 @@ fun EditProfileScreen(onBack: () -> Unit, vm: EditProfileViewModel = hiltViewMod
                     value = ui.colorInput, onValueChange = vm::setColorInput,
                     label = { Text("Màu bìa") }, placeholder = { Text("#RRGGBB") },
                     singleLine = true, modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), colors = zfFieldColors(),
                 )
                 TextButton({ vm.applyColor() }, enabled = !ui.working && ui.colorInput.isNotBlank()) {
                     Text(if (ui.colorBusy) "Đang áp dụng" else "Áp dụng")
@@ -118,7 +120,7 @@ private fun CountedField(label: String, value: String, max: Int, onChange: (Stri
         value = value, onValueChange = onChange, label = { Text(label) },
         singleLine = singleLine, minLines = if (singleLine) 1 else 3, maxLines = if (singleLine) 1 else 8,
         isError = n > max, modifier = Modifier.fillMaxWidth(),
-        supportingText = { Text("$n/$max") },
+        supportingText = { Text("$n/$max") }, colors = zfFieldColors(),
     )
 }
 

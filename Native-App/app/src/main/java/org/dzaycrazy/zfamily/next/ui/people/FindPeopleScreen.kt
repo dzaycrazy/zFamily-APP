@@ -1,5 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.people
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
+import androidx.compose.ui.graphics.Color
 import org.dzaycrazy.zfamily.next.ui.skeleton.ListSkeleton
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Box
@@ -36,13 +38,13 @@ fun FindPeopleScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit, vm: Fi
             TextButton(onBack) { Text("Quay lại") }
             Text("Tìm người", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Color.Transparent)
         OutlinedTextField(
             value = ui.query, onValueChange = vm::setQuery,
             label = { Text("Tên đăng nhập") }, singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             trailingIcon = { if (ui.query.isNotEmpty()) TextButton({ vm.setQuery("") }) { Text("Xoá") } },
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp), colors = zfFieldColors(),
         )
         ui.error?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error) }
 

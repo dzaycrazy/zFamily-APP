@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.settings
 
+import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -59,7 +60,7 @@ fun SettingsScreen(onBack: () -> Unit, onDevices: () -> Unit, onLogout: () -> Un
             TextButton(onBack) { Text("Quay lại") }
             Text("Cài đặt", style = MaterialTheme.typography.titleMedium)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Color.Transparent)
 
         Section("Nhận tin khi ở nền")
         SwitchRow("Giữ kết nối nền", keep, vm::setKeepAlive)

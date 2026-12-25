@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.settings.pages
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -143,10 +144,10 @@ private fun AccountPage() {
 private fun InlineForm(label: String, ok: String, needPassword: Boolean, secret: Boolean = false, onClose: () -> Unit) {
     var a by rememberSaveable { mutableStateOf("") }
     ZfCard {
-        OutlinedTextField(a, { a = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) }, shape = RoundedCornerShape(10.dp), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
+        OutlinedTextField(a, { a = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) }, shape = RoundedCornerShape(10.dp), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None, colors = zfFieldColors())
         if (needPassword) {
             var pw by remember { mutableStateOf("") }
-            OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Mật khẩu hiện tại để xác nhận") }, shape = RoundedCornerShape(10.dp), visualTransformation = PasswordVisualTransformation())
+            OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Mật khẩu hiện tại để xác nhận") }, shape = RoundedCornerShape(10.dp), visualTransformation = PasswordVisualTransformation(), colors = zfFieldColors())
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClose) { Text("Huỷ") }
@@ -329,6 +330,6 @@ private fun AboutPage() {
 @Composable
 private fun SupportPage() {
     ZfActionRow("Kiểm tra cuộc gọi và micro", "Kiểm tra")
-    ZfActionRow("Sao chép thông tin gỡ lỗi", "Sao chép", "Gồm phiên bản, thiết bị, kết nối. Không có mật khẩu hay tin nhắn.")
+    ZfActionRow("Sao chép thông tin gỡ lỗi", "Sao chép")
     ZfActionRow("Hộp thư zFamily", "Mở")
 }

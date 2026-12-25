@@ -11,6 +11,12 @@ data class Conv(
     val pinned: Boolean,
     /** Tên đăng nhập các thành viên (dm: gồm cả mình). Dùng tìm người kia để lấy avatar. */
     val members: List<String> = emptyList(),
+    /** Người gửi tin cuối; rỗng = chưa có tin. */
+    val lastFrom: String = "",
+    /** Loại riêng của tin cuối (cuộc gọi, tin hệ thống, sticker…); null = chữ hoặc đính kèm, xem [lastText]. */
+    val lastExtra: MsgExtra? = null,
+    /** Ảnh riêng của nhóm (đường dẫn server); rỗng = ghép avatar thành viên. */
+    val avatarUrl: String = "",
 ) {
     val readOnly get() = kind == "official"
     /** Chỉ chat 1-1 mới gọi được (server: /api/call/start chỉ DM). */
@@ -25,6 +31,7 @@ data class Msg(
     val time: Long,
     val deleted: Boolean,
     val atts: List<Attachment> = emptyList(),
+    val extra: MsgExtra? = null,
 ) {
     /** Nhãn loại đính kèm (Ảnh/Video/Thoại/Tệp), null nếu không có. */
     val attachment: String? get() = atts.label()

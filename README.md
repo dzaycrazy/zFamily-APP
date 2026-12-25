@@ -1,6 +1,6 @@
 # zFamily cho Android
 
-Ứng dụng zFamily: Kotlin + Jetpack Compose, lõi Rust. Giao diện chính là trang web của server trong WebView (`ui/web/`); đăng nhập, token, thông báo, dịch vụ nền, FCM và cuộc gọi chạy native.
+Ứng dụng zFamily: Kotlin + Jetpack Compose, lõi Rust. Native thật, không WebView: giao diện vẽ bằng Compose (cộng vài View Java và một layout XML), đăng nhập, token, thông báo, dịch vụ nền, FCM và cuộc gọi chạy native.
 
 Máy chủ mặc định: https://zchat.zfamily.cv
 

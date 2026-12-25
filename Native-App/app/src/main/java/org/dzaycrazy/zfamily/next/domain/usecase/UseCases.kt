@@ -9,6 +9,7 @@ import org.dzaycrazy.zfamily.next.domain.model.Device
 import org.dzaycrazy.zfamily.next.domain.model.LoginResult
 import org.dzaycrazy.zfamily.next.domain.model.Msg
 import org.dzaycrazy.zfamily.next.domain.model.PendingMsg
+import org.dzaycrazy.zfamily.next.domain.model.Presence
 import org.dzaycrazy.zfamily.next.domain.model.FriendAction
 import org.dzaycrazy.zfamily.next.domain.model.FriendLists
 import org.dzaycrazy.zfamily.next.domain.model.Person
@@ -35,12 +36,14 @@ class LogoutUseCase @Inject constructor(private val auth: AuthRepository) {
 
 class ObserveConversationsUseCase @Inject constructor(private val chat: ChatRepository) {
     operator fun invoke(): Flow<List<Conv>> = chat.conversations()
+    fun presence(): Flow<Map<String, Presence>> = chat.presence()
 }
 
 class ObserveMessagesUseCase @Inject constructor(private val chat: ChatRepository) {
     operator fun invoke(cid: String): Flow<List<Msg>> = chat.messages(cid)
     fun pending(cid: String): Flow<List<PendingMsg>> = chat.pending(cid)
     fun hasMore(cid: String): Flow<Boolean> = chat.hasMore(cid)
+    fun seen(cid: String): Flow<Map<String, Long>> = chat.seen(cid)
 }
 
 /** Mở một đoạn: tải trang mới nhất rồi đánh dấu đã xem. Lỗi mạng bỏ qua (đã có bản trong Room). */

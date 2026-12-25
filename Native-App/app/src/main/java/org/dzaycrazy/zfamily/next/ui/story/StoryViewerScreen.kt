@@ -1,5 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.story
 
+import org.dzaycrazy.zfamily.next.ui.kit.ZfSendButton
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -182,9 +184,9 @@ private fun ReplyBar(key: String, onFocus: (Boolean) -> Unit, onSent: () -> Unit
                 modifier = Modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) },
                 placeholder = { Text("Gửi tin nhắn") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) { text = ""; onSent() } }),
+                keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) { text = ""; onSent() } }), colors = zfFieldColors(),
             )
-            if (text.isNotBlank()) TextButton({ text = ""; onSent() }) { Text("Gửi") }
+            if (text.isNotBlank()) ZfSendButton({ text = ""; onSent() })
         }
         ZfChips(REACTIONS, picked, onSelect = { picked = it; onSent() })
     }

@@ -261,3 +261,9 @@ Icon: `tools/logo/zlogo.py` (hình học vector của logo Z) → `tools/build-l
 
 `AppNav` → route `list` hiển thị `MainScreen`: Scaffold với thanh tab ở đáy (`BottomTabs`, chữ, không icon) và nội dung của tab đang chọn (`ListScreen` hoặc `ProfileScreen`). Tab lưu bằng `rememberSaveable` trong màn `list`, nên vào chat rồi quay lại vẫn đúng tab. `MainScreen` và `ListScreen` dùng chung một `ListViewModel` (cùng NavBackStackEntry) để thanh tab biết tổng số tin chưa đọc. Scaffold đặt `contentWindowInsets` bằng 0: từng màn con tự chừa thanh trạng thái (`statusBarsPadding`), thanh tab tự chừa thanh điều hướng (`navigationBarsPadding`). Hồ sơ: `ProfileViewModel` → `LoadProfileUseCase` → `ProfileRepository` (`ProfileRepositoryImpl`) → `ZfRemote.profile()` → `parseProfile`. Thêm một tab mới = thêm vào `TABS` và nhánh `when` trong `MainScreen`, chỉ khi màn hình của nó đã dùng được.
 
+
+## Đoạn chat và danh sách chat (v1.0.0.92)
+
+- Trường riêng của tin (`system`, `call`, `groupCall`, `sticker`, `card`, `contact`, `location`, `official`) đọc thành `domain/model/MsgExtra` ở `data/remote/Mappers`, lưu trong cột `msg.extra`. Chữ của tin hệ thống và dòng tin cuối ở `domain/model/ChatText`.
+- `ui/chat/ChatTimeline` dựng danh sách dòng (tin, mốc giờ, tin đang gửi, trạng thái) từ dữ liệu, không phụ thuộc Compose nên có test JVM; `ChatRows` chỉ vẽ.
+- "Đã xem" (`lastSeen` của `/api/chat/messages`, SSE `seen`) và trạng thái trực tuyến (danh sách đoạn chat, SSE `presence`) giữ trong RAM ở `ChatRepositoryImpl`, không lưu Room.

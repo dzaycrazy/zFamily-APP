@@ -18,6 +18,8 @@ class MediaUrls(base: String) {
     fun videoPoster(id: String, w: Int) = "$b/api/chat/video-poster/${e(id)}?w=$w"
     fun voice(id: String) = "$b/api/chat/voice/${e(id)}"
     fun file(id: String) = "$b/api/chat/file/${e(id)}"
+    /** Gói "my" là sticker người dùng tự thêm, còn lại là bộ SVG dựng sẵn (server: chat-sticker.js). */
+    fun sticker(pack: String, id: String) = if (pack == "my") "$b/api/chat/sticker/u/${e(id)}" else "$b/api/chat/sticker/b/${e(pack)}/${e(id)}.svg"
 
     /** Avatar server trả có thể là đường dẫn tương đối ("/api/account/media/avatar/x?v=1") hoặc URL đủ. */
     fun resolve(path: String): String = when {

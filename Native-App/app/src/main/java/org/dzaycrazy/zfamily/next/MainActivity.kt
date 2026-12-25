@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -16,6 +17,7 @@ import org.dzaycrazy.zfamily.next.ui.NavRequests
 import org.dzaycrazy.zfamily.next.ui.media.LocalMediaEnv
 import org.dzaycrazy.zfamily.next.ui.media.MediaEnv
 import org.dzaycrazy.zfamily.next.ui.theme.ZfTheme
+import org.dzaycrazy.zfamily.next.ui.theme.ZfThemeMode
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -26,7 +28,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            CompositionLocalProvider(LocalMediaEnv provides mediaEnv) { ZfTheme { Surface(Modifier.fillMaxSize()) { AppNav() } } }
+            CompositionLocalProvider(LocalMediaEnv provides mediaEnv) {
+                ZfTheme(dark = ZfThemeMode.dark) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AppNav() } }
+            }
         }
         if (savedInstanceState == null) handle(intent) // xoay màn hình không xử lý lại cùng một Intent
     }

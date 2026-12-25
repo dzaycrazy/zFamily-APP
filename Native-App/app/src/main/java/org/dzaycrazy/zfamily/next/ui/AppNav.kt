@@ -58,9 +58,9 @@ import org.dzaycrazy.zfamily.next.ui.settings.EditProfileScreen
 import org.dzaycrazy.zfamily.next.ui.settings.SettingsScreen
 import org.dzaycrazy.zfamily.next.ui.settings.pages.SettingsHubScreen
 import org.dzaycrazy.zfamily.next.ui.settings.pages.SettingsPageScreen
-import org.dzaycrazy.zfamily.next.ui.web.ZfWebShell
+import org.dzaycrazy.zfamily.next.ui.theme.ZfDark
+import org.dzaycrazy.zfamily.next.ui.theme.ZfTheme
 
-private const val WEB = "web"
 private const val LIST = "list"
 private const val CHAT = "chat/{cid}"
 private const val SETTINGS = "settings"
@@ -147,22 +147,30 @@ fun AppNav(
                 val callUi by call.ui.collectAsStateWithLifecycle()
                 LaunchedEffect(req) {
                     when (val r = req) {
-                        is NavRequest.OpenChat -> Unit // do ZfWebShell mở trong web khi trang đã tải
+                        is NavRequest.OpenChat -> {
+                            nav.navigate("chat/" + Uri.encode(r.cid)) { launchSingleTop = true }
+                            navVm.requests.consume(r)
+                        }
                         NavRequest.AnswerCall -> {
                             // Nếu cuộc gọi đã kết thúc trước khi app kịp mở thì bỏ qua
                             if (callUi.phase == CallPhase.Incoming) withPermissions(callUi.kind) { call.accept() }
                             navVm.requests.consume(NavRequest.AnswerCall)
                         }
-                        is NavRequest.StartCall -> {
-                            withPermissions(r.kind) { call.start(r.cid, r.kind, r.peer) }
-                            navVm.requests.consume(r)
-                        }
                         null -> Unit
                     }
                 }
 
-                NavHost(nav, startDestination = WEB) {
-                    composable(WEB) { ZfWebShell() }
+                // Mở một mục của Cài đặt: dùng cho trang Cài đặt đứng riêng và cho tab Cài đặt ở thanh dưới
+                val openSetting: (String) -> Unit = { key ->
+                    when (key) {
+                        "qr" -> nav.navigate(QR_SCAN)
+                        "devices" -> nav.navigate(DEVICES)
+                        "app" -> nav.navigate(APP_SETTINGS)
+                        else -> nav.navigate("settings/" + Uri.encode(key))
+                    }
+                }
+
+                NavHost(nav, startDestination = LIST) {
                     composable(LIST) {
                         MainScreen(
                             onOpenChat = { nav.navigate("chat/" + Uri.encode(it)) },
@@ -170,6 +178,7 @@ fun AppNav(
                             onFindPeople = { nav.navigate(FIND) },
                             onNewGroup = { nav.navigate(NEW_GROUP) },
                             onSettings = { nav.navigate(SETTINGS) },
+                            onSettingsOpen = openSetting,
                             onDevices = { nav.navigate(DEVICES) },
                             onLogout = session::logout,
                             onNotifications = { nav.navigate(NOTIFY) },
@@ -191,7 +200,7 @@ fun AppNav(
                     composable(POST_NEW) { e ->
                         ComposePostScreen(onBack = { nav.popBackStack() }, openPicker = e.arguments?.getString("photo") == "true")
                     }
-                    composable(QR_SCAN) { QrScanScreen(onBack = { nav.popBackStack() }) }
+                    composable(QR_SCAN) { ZfDark { QrScanScreen(onBack = { nav.popBackStack() }) } }
                     composable(BIRTHDAY) { BirthdayScreen(onBack = { nav.popBackStack() }) }
                     composable(CROP) { e -> CropScreen(e.arguments?.getString("kind").orEmpty(), onBack = { nav.popBackStack() }) }
                     composable(
@@ -210,13 +219,15 @@ fun AppNav(
                         ComposePostScreen(onBack = { nav.popBackStack() }, editIndex = e.arguments?.getString("index")?.toIntOrNull() ?: -1)
                     }
                     composable(STORY_VIEW) { e ->
-                        StoryViewerScreen(
-                            groups = Sample.stories, start = e.arguments?.getString("group")?.toIntOrNull() ?: 0,
-                            onClose = { nav.popBackStack() },
-                            onViewers = { nav.navigate(STORY_VIEWERS) },
-                            onAddMore = { nav.navigate(STORY_NEW) },
-                            onAudience = { nav.navigate(STORY_SETTINGS) },
-                        )
+                        ZfDark {
+                            StoryViewerScreen(
+                                groups = Sample.stories, start = e.arguments?.getString("group")?.toIntOrNull() ?: 0,
+                                onClose = { nav.popBackStack() },
+                                onViewers = { nav.navigate(STORY_VIEWERS) },
+                                onAddMore = { nav.navigate(STORY_NEW) },
+                                onAudience = { nav.navigate(STORY_SETTINGS) },
+                            )
+                        }
                     }
                     composable(STORY_VIEWERS) { StoryViewersScreen(onBack = { nav.popBackStack() }, onAddMore = { nav.navigate(STORY_NEW) }) }
                     composable(STORY_SETTINGS) { StorySettingsScreen(onBack = { nav.popBackStack() }, onMuted = { nav.navigate(STORY_MUTED) }) }
@@ -224,13 +235,7 @@ fun AppNav(
                     composable(SETTINGS) {
                         SettingsHubScreen(
                             onBack = { nav.popBackStack() },
-                            onOpen = { key ->
-                                when (key) {
-                                    "devices" -> nav.navigate(DEVICES)
-                                    "app" -> nav.navigate(APP_SETTINGS)
-                                    else -> nav.navigate("settings/" + Uri.encode(key))
-                                }
-                            },
+                            onOpen = openSetting,
                         )
                     }
                     composable(SETTINGS_PAGE) { e ->
@@ -263,23 +268,25 @@ fun AppNav(
                         )
                     }
                     composable(CHAT) {
-                        ChatScreen(
-                            onBack = { nav.popBackStack() },
-                            onCall = { cid, peer, kind -> withPermissions(kind) { call.start(cid, kind, peer) } },
-                            onImages = { ids, i -> nav.navigate("images/" + Uri.encode(ids.joinToString(",")) + "/" + i) },
-                            onVideo = { nav.navigate("video/" + Uri.encode(it)) },
-                            onProfile = { nav.navigate("user/" + Uri.encode(it)) },
-                        )
+                        ZfDark {
+                            ChatScreen(
+                                onBack = { nav.popBackStack() },
+                                onCall = { cid, peer, kind -> withPermissions(kind) { call.start(cid, kind, peer) } },
+                                onImages = { ids, i -> nav.navigate("images/" + Uri.encode(ids.joinToString(",")) + "/" + i) },
+                                onVideo = { nav.navigate("video/" + Uri.encode(it)) },
+                                onProfile = { nav.navigate("user/" + Uri.encode(it)) },
+                            )
+                        }
                     }
                     composable(IMAGES) { e ->
                         val ids = e.arguments?.getString("ids").orEmpty().split(',').filter { it.isNotEmpty() }
-                        ImageViewerScreen(ids, e.arguments?.getString("index")?.toIntOrNull() ?: 0, onBack = { nav.popBackStack() })
+                        ZfDark { ImageViewerScreen(ids, e.arguments?.getString("index")?.toIntOrNull() ?: 0, onBack = { nav.popBackStack() }) }
                     }
                     composable(VIDEO) { e ->
-                        VideoViewerScreen(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+                        ZfDark { VideoViewerScreen(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
                     }
                 }
-                CallScreen(call, onAccept = { kind -> withPermissions(kind) { call.accept() } })
+                ZfTheme(dark = true) { CallScreen(call, onAccept = { kind -> withPermissions(kind) { call.accept() } }) }
             }
         }
     }

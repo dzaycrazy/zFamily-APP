@@ -1,6 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.settings
 
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import org.dzaycrazy.zfamily.next.ui.kit.zfFadeClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +62,7 @@ fun ProfileScreen(
             }
         }
         if (p == null && ui.error == null) Text("Đang tải", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(Modifier.padding(top = 8.dp), color = Color.Transparent)
         if (p != null) {
             ProfileUiExtras(
                 user = p.user, name = ProfileText.name(p), hasBanner = p.banner.isNotEmpty(),
@@ -87,7 +88,7 @@ fun ProfileScreen(
 
 @Composable
 private fun NavRow(label: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Row(Modifier.fillMaxWidth().zfFadeClickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }

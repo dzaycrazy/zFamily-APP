@@ -19,31 +19,79 @@ import org.dzaycrazy.zfamily.next.domain.model.Profile
 import org.dzaycrazy.zfamily.next.domain.model.Relation
 import org.dzaycrazy.zfamily.next.domain.model.UserProfile
 import org.dzaycrazy.zfamily.next.domain.model.Msg
+import org.dzaycrazy.zfamily.next.domain.model.MsgExtra
 
 fun parseConv(o: JsonObject): Conv? {
     val id = o.str("id") ?: return null
     val last = o.obj("lastMessage")
-    var text = last?.str("text").orEmpty()
-    if (text.isEmpty() && last != null) {
-        text = when {
-            last.bool("hasImage") -> "Ảnh"
-            last.bool("hasVideo") -> "Video"
-            last.bool("hasVoice") -> "Thoại"
-            last.bool("hasFile") -> "Tệp"
-            else -> ""
-        }
-    }
     return Conv(
         id = id,
         kind = o.str("type") ?: "dm",
         name = o.str("name") ?: id,
-        lastText = text,
+        lastText = last?.let(::previewText).orEmpty(),
         lastActivity = o.lng("lastActivity"),
         unread = o.lng("unreadCount").toInt(),
         pinned = o.lng("pinnedAt") != 0L,
         members = o.arr("members").orEmpty().mapNotNull { m -> (m as? JsonPrimitive)?.contentOrNull ?: (m as? JsonObject)?.str("user") },
+        lastFrom = last?.str("from").orEmpty(),
+        lastExtra = last?.let(::previewExtra),
+        avatarUrl = o.str("avatarUrl").orEmpty(),
     )
 }
+
+/** v1.0.0.92: chữ xem trước khi tin cuối là chữ hoặc đính kèm, thứ tự như `convPreviewHtml` của web. */
+private fun previewText(l: JsonObject): String = when {
+    l.bool("deleted") -> "Tin nhắn đã bị gỡ"
+    l.bool("expired") -> "Ảnh đã được xem và biến mất"
+    l.lng("attCount") > 1 -> "${l.lng("attCount")} đính kèm"
+    l.bool("hasVideo") && !l.bool("hasImage") -> "Video"
+    l.bool("hasImage") -> "Hình ảnh"
+    l.bool("hasFile") -> "Tệp tin"
+    l.bool("hasVoice") -> "Tin nhắn thoại"
+    else -> l.str("text").orEmpty()
+}
+
+/** Danh sách đoạn chat chỉ có bản tóm tắt của tin cuối: cờ `card`/`contact`/`sticker`, `location` là kiểu chia sẻ. */
+private fun previewExtra(l: JsonObject): MsgExtra? {
+    l.obj("officialTitle")?.let { return MsgExtra.Official(false, it.str("vi").orEmpty()) }
+    l.obj("system")?.let { return parseSystem(it) }
+    l.obj("call")?.let { return parseCallLog(it) }
+    l.str("location")?.let { return MsgExtra.Location(0.0, 0.0, it == "live") }
+    if (l.bool("card")) return MsgExtra.Card("", "")
+    if (l.bool("contact")) return MsgExtra.Contact("")
+    if (l.bool("sticker")) return MsgExtra.Sticker("", "")
+    l.obj("groupCall")?.let { return parseGroupCall(it) }
+    return null
+}
+
+/** Trường riêng của một tin đầy đủ; tin thường trả null. */
+fun parseExtra(o: JsonObject): MsgExtra? {
+    o.obj("official")?.let { return MsgExtra.Official(it.str("kind") == "update", it.obj("title")?.str("vi").orEmpty()) }
+    o.obj("system")?.let { return parseSystem(it) }
+    o.obj("call")?.let { return parseCallLog(it) }
+    o.obj("groupCall")?.let { return parseGroupCall(it) }
+    o.obj("sticker")?.let { s -> s.str("id")?.let { return MsgExtra.Sticker(s.str("pack").orEmpty(), it) } }
+    o.obj("card")?.let { return MsgExtra.Card(it.str("title").orEmpty(), it.str("text").orEmpty()) }
+    o.obj("contact")?.str("user")?.let { return MsgExtra.Contact(it) }
+    o.obj("location")?.let { l ->
+        val lat = l.dbl("lat")
+        val lon = l.dbl("lon")
+        if (lat != null && lon != null) return MsgExtra.Location(lat, lon, l.str("kind") == "live", l.str("status") == "ended", l.lng("expiresAt"))
+    }
+    return null
+}
+
+private fun parseSystem(s: JsonObject) = MsgExtra.SystemEvent(
+    kind = s.str("kind").orEmpty(),
+    name = s.str("name") ?: s.str("nickname").orEmpty(),
+    targets = s.arr("targets")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: listOfNotNull(s.str("target")),
+    seconds = s.lng("seconds"),
+    auto = s.bool("auto"),
+)
+
+private fun parseCallLog(c: JsonObject) = MsgExtra.CallLog(c.str("type") == "video", c.str("status").orEmpty(), c.lng("duration").toInt())
+
+private fun parseGroupCall(g: JsonObject) = MsgExtra.GroupCall(g.str("type") == "video", g.str("status") == "ended")
 
 /** `atts` có thì chỉ vẽ theo `atts`; không thì dạng cũ: `imageId` (một ảnh), `file` (một tệp). Thoại luôn đứng riêng ở `voice`. */
 fun parseAtts(o: JsonObject): List<Attachment> {
@@ -67,14 +115,16 @@ fun parseAtts(o: JsonObject): List<Attachment> {
 
 fun parseMsg(o: JsonObject): Msg? {
     val id = o.str("id") ?: return null
+    val deleted = o.bool("deleted")
     return Msg(
         id = id,
         conversationId = o.str("conversationId").orEmpty(),
         from = o.str("from").orEmpty(),
         text = o.str("text").orEmpty(),
         time = o.lng("time"),
-        deleted = o.bool("deleted"),
-        atts = if (o.bool("deleted")) emptyList() else parseAtts(o),
+        deleted = deleted,
+        atts = if (deleted) emptyList() else parseAtts(o),
+        extra = if (deleted) null else parseExtra(o),
     )
 }
 

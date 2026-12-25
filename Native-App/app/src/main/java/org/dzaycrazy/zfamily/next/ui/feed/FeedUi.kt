@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.feed
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,10 +41,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import org.dzaycrazy.zfamily.next.ui.kit.ZfChips
+import org.dzaycrazy.zfamily.next.ui.icons.ZfIcons
 import org.dzaycrazy.zfamily.next.ui.kit.ZfEmpty
 import org.dzaycrazy.zfamily.next.ui.kit.ZfLetter
 import org.dzaycrazy.zfamily.next.ui.kit.ZfMediaBox
+import org.dzaycrazy.zfamily.next.ui.kit.ZfSegmented
 import org.dzaycrazy.zfamily.next.ui.sample.Sample
 import org.dzaycrazy.zfamily.next.ui.sample.SamplePost
 import org.dzaycrazy.zfamily.next.ui.sample.SampleStory
@@ -61,12 +65,9 @@ fun LazyListScope.feedSection(
     onStory: (SampleStory) -> Unit = {},
     onEdit: (SamplePost) -> Unit = {},
 ) {
-    item(key = "fd-head") {
-        Text("Bảng tin", Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
-    }
     item(key = "fd-compose") { ComposeBar(onCompose) }
     item(key = "fd-stories") { StoryStrip(Sample.stories, onStory) }
-    item(key = "fd-chips") { ZfChips(FEED_SCOPES, scope, onScope) }
+    item(key = "fd-chips") { ZfSegmented(FEED_SCOPES, scope, onScope) }
 
     val shown = posts.filter {
         when (scope) {
@@ -93,18 +94,25 @@ fun LazyListScope.feedSection(
     item(key = "fd-more") { ZfEmpty("Đã hết bài") }
 }
 
-/** Ô "Viết gì đó cho mọi người…" + nút Ảnh. */
+/** Ô "Viết gì đó cho mọi người…" dạng viên thuốc đen, nút "Ảnh" trắng bên phải (ảnh tham chiếu v51.140). */
 @Composable
 fun ComposeBar(onCompose: (photo: Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            Modifier.weight(1f).clickable { onCompose(false) },
-            shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Text("Viết gì đó cho mọi người…", Modifier.padding(horizontal = 14.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.primary,
+    ) {
+        Row(Modifier.padding(start = 20.dp, top = 6.dp, end = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Viết gì đó cho mọi người…", Modifier.weight(1f).clickable { onCompose(false) }.padding(vertical = 14.dp),
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f), maxLines = 1,
+            )
+            Surface(onClick = { onCompose(true) }, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.onPrimary) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(ZfIcons.Image, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("Ảnh", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
-        TextButton({ onCompose(true) }) { Text("Ảnh") }
     }
 }
 
@@ -114,11 +122,11 @@ fun StoryStrip(stories: List<SampleStory>, onOpen: (SampleStory) -> Unit) {
     LazyRow(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Box(Modifier.width(8.dp)) }
         items(stories) { s ->
-            val edge = if (s.seen) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
+            val edge = MaterialTheme.colorScheme.primary
             Box(
                 Modifier.width(92.dp).height(140.dp).clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(BorderStroke(if (s.seen || s.mine) 1.dp else 2.dp, if (s.mine) MaterialTheme.colorScheme.outlineVariant else edge), RoundedCornerShape(10.dp))
+                    .border(BorderStroke(if (s.seen || s.mine) 1.dp else 2.dp, if (s.seen || s.mine) Color.Transparent else edge), RoundedCornerShape(10.dp))
                     .clickable { onOpen(s) },
             ) {
                 Column(Modifier.padding(8.dp).fillMaxWidth().height(124.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -168,7 +176,6 @@ fun PostCard(p: SamplePost, modifier: Modifier = Modifier, onEdit: () -> Unit = 
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column {
             Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {

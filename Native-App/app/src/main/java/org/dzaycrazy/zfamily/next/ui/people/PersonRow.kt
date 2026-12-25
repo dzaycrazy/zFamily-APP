@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
@@ -37,7 +37,7 @@ fun PersonRow(p: Person, busy: Boolean, onOpen: () -> Unit, onAct: (FriendAction
         }
         when (p.relation) {
             Relation.None -> Button({ onAct(FriendAction.Request) }, enabled = !busy) { Text("Kết bạn") }
-            Relation.PendingOut -> OutlinedButton({ onAct(FriendAction.Cancel) }, enabled = !busy) { Text("Huỷ lời mời") }
+            Relation.PendingOut -> FilledTonalButton({ onAct(FriendAction.Cancel) }, enabled = !busy) { Text("Huỷ lời mời") }
             Relation.PendingIn -> Row {
                 Button({ onAct(FriendAction.Accept) }, enabled = !busy) { Text("Chấp nhận") }
                 TextButton({ onAct(FriendAction.Reject) }, enabled = !busy) { Text("Từ chối") }

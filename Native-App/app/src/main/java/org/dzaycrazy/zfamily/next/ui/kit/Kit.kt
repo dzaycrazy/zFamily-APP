@@ -1,9 +1,13 @@
 package org.dzaycrazy.zfamily.next.ui.kit
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,21 +22,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.dzaycrazy.zfamily.next.ui.icons.ZfIcons
 
 /*
  * Bộ thành phần dùng chung cho các màn UI tĩnh (v51.120). Không biết ViewModel, mạng hay Room:
@@ -48,7 +59,7 @@ fun ZfTopBar(title: String, onBack: (() -> Unit)? = null, action: String? = null
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (action != null) TextButton(onAction, enabled = actionEnabled) { Text(action) }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Color.Transparent)
     }
 }
 
@@ -72,7 +83,7 @@ fun ZfHint(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun ZfSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, hint: String = "", enabled: Boolean = true) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().zfFadeClickable(enabled) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -86,7 +97,7 @@ fun ZfSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, hi
 /** Hàng bấm để mở trang khác; [value] hiện bên phải, dấu "›" báo còn trang con. */
 @Composable
 fun ZfNavRow(label: String, value: String = "", hint: String = "", onClick: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().zfFadeClickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -99,7 +110,7 @@ fun ZfNavRow(label: String, value: String = "", hint: String = "", onClick: () -
 /** Hàng chọn một trong nhiều: mục đang chọn có chữ "Đã chọn" thay vì vòng tròn. */
 @Composable
 fun ZfChoiceRow(label: String, selected: Boolean, hint: String = "", onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().zfFadeClickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
             if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -145,21 +156,20 @@ fun ZfLetter(label: String, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** Khối phẳng có viền mảnh, bo 12dp. */
+/** Khối phẳng nền tô mềm, bo 12dp. */
 @Composable
 fun ZfCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) { Column(Modifier.padding(14.dp), content = content) }
 }
 
 @Composable
 fun ZfButton(text: String, onClick: () -> Unit = {}, filled: Boolean = true, modifier: Modifier = Modifier, enabled: Boolean = true) {
     if (filled) Button(onClick, modifier, enabled = enabled, shape = RoundedCornerShape(10.dp)) { Text(text) }
-    else OutlinedButton(onClick, modifier, enabled = enabled, shape = RoundedCornerShape(10.dp)) { Text(text) }
+    else FilledTonalButton(onClick, modifier, enabled = enabled, shape = RoundedCornerShape(10.dp)) { Text(text) }
 }
 
 /** Khối ảnh giả: ô màu phẳng có nhãn, dùng ở chỗ sau này là ảnh/video thật. */
@@ -178,19 +188,19 @@ fun ZfEmpty(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ZfDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+fun ZfDivider() = HorizontalDivider(color = Color.Transparent)
 
-/** Thanh nút phân đoạn (web: `.sg-seg`): mục đang chọn đảo màu. */
+/** Thanh nút phân đoạn (web: `.sg-seg`) hình viên thuốc: mục đang chọn đảo màu (nền đen chữ trắng). */
 @Composable
 fun ZfSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(10.dp))
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         items.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).padding(3.dp).clip(RoundedCornerShape(8.dp))
+                Modifier.weight(1f).padding(3.dp).clip(RoundedCornerShape(50))
                     .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onSelect(i) }.padding(vertical = 9.dp),
                 Alignment.Center,
@@ -217,8 +227,45 @@ fun ZfNotice(text: String, modifier: Modifier = Modifier) {
 /** Hàng của tờ dưới (menu "Thêm", chọn mục): nhãn, dòng phụ tuỳ chọn, [danger] tô màu lỗi. */
 @Composable
 fun ZfSheetRow(label: String, hint: String = "", danger: Boolean = false, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().zfFadeClickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** v1.0.0.81: hàng tràn ngang không có hình bo riêng → đè chỉ mờ nội dung, không ripple chữ nhật. */
+@Composable
+fun Modifier.zfFadeClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val fade by animateFloatAsState(if (pressed) 0.55f else 1f, label = "press")
+    return graphicsLayer { alpha = fade }.clickable(source, indication = null, enabled = enabled, onClick = onClick)
+}
+
+/** v1.0.0.92: nút chỉ có biểu tượng, đè chỉ mờ nhẹ (không gợn sóng tròn hay khối vuông). */
+@Composable
+fun ZfIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, box: Dp = 48.dp, iconSize: Dp = 24.dp) {
+    Box(modifier.size(box).zfFadeClickable(onClick = onClick), Alignment.Center) {
+        Icon(icon, label, Modifier.size(iconSize))
+    }
+}
+
+/** Ô nhập không viền: nền tô mềm, viền chỉ hiện khi đang gõ. */
+@Composable
+fun zfFieldColors() = OutlinedTextFieldDefaults.colors(
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+    unfocusedBorderColor = Color.Transparent,
+    disabledBorderColor = Color.Transparent,
+)
+
+/** Nút gửi dùng chung: cùng icon máy bay giấy với web. */
+@Composable
+fun ZfSendButton(onClick: () -> Unit, enabled: Boolean = true) {
+    IconButton(onClick, enabled = enabled) {
+        Icon(
+            ZfIcons.SendFilled, "Gửi",
+            tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+        )
     }
 }

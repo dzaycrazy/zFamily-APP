@@ -20,8 +20,7 @@ import org.dzaycrazy.zfamily.next.domain.NetworkError
 import org.dzaycrazy.zfamily.next.domain.model.Attachment
 import org.dzaycrazy.zfamily.next.domain.model.Conv
 import org.dzaycrazy.zfamily.next.domain.model.LocalMedia
-import org.dzaycrazy.zfamily.next.domain.model.Msg
-import org.dzaycrazy.zfamily.next.domain.model.PendingMsg
+import org.dzaycrazy.zfamily.next.domain.model.Presence
 import org.dzaycrazy.zfamily.next.domain.model.SessionState
 import org.dzaycrazy.zfamily.next.domain.repo.AuthRepository
 import org.dzaycrazy.zfamily.next.domain.repo.VoiceCapture
@@ -43,15 +42,11 @@ data class ChatUi(
     val me: String = "",
     val conv: Conv? = null,
     /** Mới nhất ở đầu (danh sách vẽ đảo chiều: tin mới nằm dưới cùng, cuộn lên là tin cũ). */
-    val newestFirst: List<ChatItem> = emptyList(),
+    val rows: List<ChatRow> = emptyList(),
     val hasMore: Boolean = false,
+    /** Trạng thái hoạt động của người kia trong đoạn riêng. */
+    val peerPresence: Presence? = null,
 )
-
-sealed interface ChatItem {
-    val key: String
-    data class Message(val m: Msg) : ChatItem { override val key get() = "m" + m.id }
-    data class Pending(val p: PendingMsg) : ChatItem { override val key get() = "p" + p.clientId }
-}
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
@@ -70,16 +65,18 @@ class ChatViewModel @Inject constructor(
     val cid: String = checkNotNull(handle["cid"])
     private var olderJob: Job? = null
 
+    private val thread = combine(messagesUc(cid), messagesUc.pending(cid), messagesUc.seen(cid)) { m, p, s -> Triple(m, p, s) }
+
     val ui: StateFlow<ChatUi> = combine(
         auth.session,
         convsUc().map { l -> l.firstOrNull { it.id == cid } },
-        messagesUc(cid),
-        messagesUc.pending(cid),
+        thread,
         messagesUc.hasMore(cid),
-    ) { session, conv, msgs, pending, more ->
-        val items = pending.asReversed().map<PendingMsg, ChatItem> { ChatItem.Pending(it) } +
-            msgs.asReversed().map<Msg, ChatItem> { ChatItem.Message(it) }
-        ChatUi((session as? SessionState.LoggedIn)?.me.orEmpty(), conv, items, more)
+        convsUc.presence(),
+    ) { session, conv, (msgs, pending, seen), more, presence ->
+        val me = (session as? SessionState.LoggedIn)?.me.orEmpty()
+        val peer = if (conv?.kind == "dm") conv.members.firstOrNull { it != me } else null
+        ChatUi(me, conv, ChatTimeline.rows(msgs, pending, me, conv, seen, System.currentTimeMillis()), more, peer?.let { presence[it] })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUi())
 
     init {

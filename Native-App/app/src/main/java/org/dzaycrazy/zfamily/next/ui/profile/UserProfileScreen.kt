@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.profile
 
+import androidx.compose.ui.graphics.Color
 import org.dzaycrazy.zfamily.next.ui.skeleton.ProfileSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,7 +70,7 @@ fun UserProfileScreen(
                 if (ui.profile != null) TextButton({ vm.load() }, enabled = !ui.loading) { Text("Tải lại") }
                 if (ui.profile != null) TextButton({ more = true }) { Text("Thêm") }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = Color.Transparent)
 
             val p = ui.profile
             when {
@@ -130,18 +131,18 @@ private fun Actions(p: UserProfile, busy: Boolean, onEdit: () -> Unit, onMessage
         when {
             p.isMe -> Button(onEdit, Modifier.fillMaxWidth()) { Text("Sửa hồ sơ") }
             p.blockedMe -> Unit
-            p.blockedByMe -> OutlinedButton({ onAct(FriendAction.Unblock) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Bỏ chặn") }
+            p.blockedByMe -> FilledTonalButton({ onAct(FriendAction.Unblock) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Bỏ chặn") }
             else -> {
                 when (p.relation) {
                     Relation.None -> Button({ onAct(FriendAction.Request) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Kết bạn") }
-                    Relation.PendingOut -> OutlinedButton({ onAct(FriendAction.Cancel) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Huỷ lời mời") }
+                    Relation.PendingOut -> FilledTonalButton({ onAct(FriendAction.Cancel) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Huỷ lời mời") }
                     Relation.PendingIn -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({ onAct(FriendAction.Accept) }, Modifier.weight(1f), enabled = !busy) { Text("Chấp nhận") }
-                        OutlinedButton({ onAct(FriendAction.Reject) }, Modifier.weight(1f), enabled = !busy) { Text("Từ chối") }
+                        FilledTonalButton({ onAct(FriendAction.Reject) }, Modifier.weight(1f), enabled = !busy) { Text("Từ chối") }
                     }
                     Relation.Friends -> Unit
                 }
-                OutlinedButton(onMessage, Modifier.fillMaxWidth(), enabled = !busy) { Text("Nhắn tin") }
+                FilledTonalButton(onMessage, Modifier.fillMaxWidth(), enabled = !busy) { Text("Nhắn tin") }
                 if (p.relation == Relation.Friends) TextButton({ onConfirm(FriendAction.Unfriend) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Huỷ kết bạn") }
                 TextButton({ onConfirm(FriendAction.Block) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Chặn") }
             }

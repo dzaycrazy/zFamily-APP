@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.feed
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,7 +123,7 @@ fun ComposePostScreen(onBack: () -> Unit, openPicker: Boolean = false, editIndex
                 OutlinedTextField(
                     value = text, onValueChange = { if (it.length <= MAX_TEXT) text = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 160.dp),
-                    placeholder = { Text("Viết gì đó cho mọi người…") },
+                    placeholder = { Text("Viết gì đó cho mọi người…") }, colors = zfFieldColors(),
                 )
                 if (text.length >= MAX_TEXT - 500) {
                     Text(

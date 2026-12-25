@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.dzaycrazy.zfamily.next.data.local.ChatMetaEntity
 import org.dzaycrazy.zfamily.next.data.local.ChatMetaDao
@@ -34,6 +36,7 @@ import org.dzaycrazy.zfamily.next.domain.HttpError
 import org.dzaycrazy.zfamily.next.domain.model.Conv
 import org.dzaycrazy.zfamily.next.domain.model.Msg
 import org.dzaycrazy.zfamily.next.domain.model.PendingMsg
+import org.dzaycrazy.zfamily.next.domain.model.Presence
 import org.dzaycrazy.zfamily.next.domain.repo.AuthRepository
 import org.dzaycrazy.zfamily.next.domain.repo.ChatRepository
 import org.dzaycrazy.zfamily.next.domain.repo.Notifier
@@ -68,6 +71,9 @@ class ChatRepositoryImpl @Inject constructor(
 
     private val worker = OutboxWorker(outbox, ::sendOne, backoff, clock, ::uploadAll, { staging.delete(it.clientId) })
     private val online = MutableStateFlow(false)
+    // chỉ giữ trong bộ nhớ: tải lại mỗi lần mở đoạn chat / danh sách
+    private val seenByChat = MutableStateFlow<Map<String, Map<String, Long>>>(emptyMap())
+    private val presenceMap = MutableStateFlow<Map<String, Presence>>(emptyMap())
     private var timer: Job? = null
 
     override fun conversations(): Flow<List<Conv>> = convs.observe().map { l -> l.map { it.toDomain() } }
@@ -75,6 +81,8 @@ class ChatRepositoryImpl @Inject constructor(
     override fun pending(cid: String): Flow<List<PendingMsg>> = outbox.observe(cid).map { l -> l.map { it.toDomain() } }
     override fun hasMore(cid: String): Flow<Boolean> = meta.observe(cid).map { it?.hasMore ?: false }
     override fun connected(): StateFlow<Boolean> = online.asStateFlow()
+    override fun seen(cid: String): Flow<Map<String, Long>> = seenByChat.map { it[cid].orEmpty() }.distinctUntilChanged()
+    override fun presence(): StateFlow<Map<String, Presence>> = presenceMap.asStateFlow()
     override fun uploadProgress(): StateFlow<Map<String, Float>> = progress.progress
 
     @Volatile var openChat: String? = null
@@ -82,15 +90,19 @@ class ChatRepositoryImpl @Inject constructor(
     override fun setOpenChat(cid: String?) { openChat = cid }
 
     fun setConnected(v: Boolean) { online.value = v }
+    fun applySeen(cid: String, user: String, time: Long) = seenByChat.update { it + (cid to (it[cid].orEmpty() + (user to time))) }
+    fun applyPresence(user: String, presence: Presence) = presenceMap.update { it + (user to presence) }
 
     override suspend fun refreshConversations() {
         val l = remote.conversations()
         convs.replaceAll(l.convs.map { it.toEntity() })
         avatars.update(l.avatars)
+        presenceMap.value = l.presence
     }
 
     override suspend fun refreshChat(cid: String) {
         val page = remote.messages(cid, PAGE, null)
+        seenByChat.update { it + (cid to page.lastSeen) }
         val oldestInPage = page.messages.minOfOrNull { it.time }
         val localNewest = msgs.newestTime(cid)
         // Trang mới nhất không chạm tới tin cũ đang có (đã lỡ nhiều hơn một trang): xoá bản cũ để khỏi có lỗ hổng giữa hai đoạn.

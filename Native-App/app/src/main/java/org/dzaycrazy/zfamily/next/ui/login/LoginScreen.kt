@@ -92,7 +92,7 @@ import org.dzaycrazy.zfamily.next.ui.brand.ZfBackdrop
 import org.dzaycrazy.zfamily.next.ui.brand.ZfWordmark
 
 private val Glass = Color(0x0AFFFFFF)
-private val Hairline = Color(0x1AFFFFFF)
+private val Hairline = Color.Transparent
 private val Ink = Color(0xFFF4F5F6)
 private val Dim = Color(0xFF9A9AA0)
 private val Silver = Color(0xFFD0D0D4)
@@ -296,7 +296,7 @@ private fun ModeSwitch(login: String, register: String, isRegister: Boolean, ena
         val half = maxWidth / 2
         Box(
             Modifier.offset { IntOffset((pos * half.roundToPx()).roundToInt(), 0) }.width(half).fillMaxHeight()
-                .clip(ShapeSwitchItem).background(Color(0xFF34353A)).border(1.dp, Color(0x33FFFFFF), ShapeSwitchItem),
+                .clip(ShapeSwitchItem).background(Color(0xFF34353A)),
         )
         Row(Modifier.fillMaxSize()) {
             ModeItem(login, R.drawable.ic_user, !isRegister, enabled, Modifier.weight(1f)) { onSelect(AuthMode.Login) }
@@ -394,14 +394,13 @@ private fun PasswordField(
 /** Hộp chọn bo góc: khung mảnh khi chưa chọn, nền bạc và dấu tích vẽ tay khi chọn. */
 @Composable
 private fun ZfCheck(checked: Boolean, label: String, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
-    val fill by animateColorAsState(if (checked) Silver else Color.Transparent, label = "check-fill")
-    val edge by animateColorAsState(if (checked) Color.Transparent else Color(0x66FFFFFF), label = "check-edge")
+    val fill by animateColorAsState(if (checked) Silver else Color(0x1FFFFFFF), label = "check-fill")
     val box = RoundedCornerShape(7.dp)
     Row(
         modifier.clip(RoundedCornerShape(8.dp)).toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(22.dp).clip(box).background(fill).border(1.5.dp, edge, box), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(22.dp).clip(box).background(fill), contentAlignment = Alignment.Center) {
             if (checked) {
                 Canvas(Modifier.size(12.dp)) {
                     val tick = Path().apply {
@@ -425,7 +424,7 @@ private fun SilverButton(text: String, icon: Int, enabled: Boolean, onClick: () 
         Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clip(ShapeControl)
             .background(Brush.verticalGradient(listOf(Color(0xFFEDEEF1), Color(0xFFB4B7BF))))
-            .border(1.dp, Color(0x80FFFFFF), ShapeControl)
+            .background(Color(0x14FFFFFF), ShapeControl)
             .pressable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

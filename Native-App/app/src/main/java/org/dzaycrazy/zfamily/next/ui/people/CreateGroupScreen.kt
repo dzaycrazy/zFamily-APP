@@ -1,5 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.people
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
+import androidx.compose.ui.graphics.Color
 import org.dzaycrazy.zfamily.next.ui.skeleton.ListSkeleton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,15 +47,15 @@ fun CreateGroupScreen(onBack: () -> Unit, onFindPeople: () -> Unit, onCreated: (
             Text("Nhóm mới", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             TextButton({ vm.submit() }, enabled = ui.canCreate) { Text(if (ui.creating) "Đang tạo" else "Tạo") }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Color.Transparent)
         OutlinedTextField(
             value = ui.name, onValueChange = vm::setName, label = { Text("Tên nhóm") }, singleLine = true,
             isError = n > GroupForm.NAME_MAX, supportingText = { Text("$n/${GroupForm.NAME_MAX}") },
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), colors = zfFieldColors(),
         )
         OutlinedTextField(
             value = ui.filter, onValueChange = vm::setFilter, label = { Text("Lọc bạn bè") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), colors = zfFieldColors(),
         )
         Text(
             "Đã chọn ${ui.picked.size}", Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

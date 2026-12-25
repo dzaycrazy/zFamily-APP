@@ -15,7 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -112,7 +112,7 @@ private fun summary(day: Int, month: Int, year: Int): String =
 private fun Picker(label: String, value: Int, options: List<Int>, modifier: Modifier, onPick: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton({ expanded = true }, Modifier.fillMaxWidth()) { Text(if (value == 0) label else value.toString(), maxLines = 1) }
+        FilledTonalButton({ expanded = true }, Modifier.fillMaxWidth()) { Text(if (value == 0) label else value.toString(), maxLines = 1) }
         DropdownMenu(expanded, { expanded = false }) {
             DropdownMenuItem(text = { Text("—") }, onClick = { onPick(0); expanded = false })
             options.forEach { o -> DropdownMenuItem(text = { Text(o.toString()) }, onClick = { onPick(o); expanded = false }) }

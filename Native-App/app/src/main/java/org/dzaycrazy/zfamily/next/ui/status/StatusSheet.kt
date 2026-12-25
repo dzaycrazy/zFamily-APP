@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.status
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +100,7 @@ fun StatusSheet(initial: StatusDraft?, onDismiss: () -> Unit, onPost: (StatusDra
                 TextButton({ emojiOpen = !emojiOpen }) { Text(emoji.ifEmpty { "Emoji" }, fontSize = if (emoji.isEmpty()) 14.sp else 22.sp) }
                 OutlinedTextField(
                     value = text, onValueChange = { if (it.length <= MAX_TEXT) text = it },
-                    modifier = Modifier.weight(1f), placeholder = { Text("Bạn đang nghĩ gì?") }, maxLines = 3,
+                    modifier = Modifier.weight(1f), placeholder = { Text("Bạn đang nghĩ gì?") }, maxLines = 3, colors = zfFieldColors(),
                 )
             }
             Text(
@@ -148,7 +149,7 @@ fun StatusSheet(initial: StatusDraft?, onDismiss: () -> Unit, onPost: (StatusDra
                 OutlinedTextField(
                     value = query, onValueChange = { if (it.length <= 300) query = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), singleLine = true,
-                    placeholder = { Text("Tìm bài hát, nghệ sĩ hoặc dán link") },
+                    placeholder = { Text("Tìm bài hát, nghệ sĩ hoặc dán link") }, colors = zfFieldColors(),
                 )
                 val q = query.trim().lowercase()
                 val found = Sample.songs.filter { q.isEmpty() || it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) }

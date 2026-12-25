@@ -1,6 +1,7 @@
 package org.dzaycrazy.zfamily.next.ui.feed
 
-import androidx.compose.foundation.BorderStroke
+import org.dzaycrazy.zfamily.next.ui.kit.ZfSendButton
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,7 @@ internal fun ReactionPopup(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     Popup(alignment = Alignment.TopStart, offset = IntOffset(0, -up), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Surface(
             shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shadowElevation = 6.dp,
+            shadowElevation = 6.dp,
         ) {
             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (k in 0..3) ReactionChip(k, onPick) }
@@ -159,9 +160,9 @@ internal fun CommentsSheet(postAuthor: String, onDismiss: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = input, onValueChange = { if (it.length <= MAX_COMMENT) input = it },
-                    modifier = Modifier.weight(1f), placeholder = { Text("Viết bình luận...") }, maxLines = 4,
+                    modifier = Modifier.weight(1f), placeholder = { Text("Viết bình luận...") }, maxLines = 4, colors = zfFieldColors(),
                 )
-                TextButton({ send() }, enabled = input.isNotBlank()) { Text("Gửi") }
+                ZfSendButton({ send() }, enabled = input.isNotBlank())
             }
         }
     }
@@ -219,7 +220,7 @@ internal fun ShareSheet(postAuthor: String, onDismiss: () -> Unit, onDone: (Stri
             Text("Bảng feed", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
                 value = note, onValueChange = { if (it.length <= 5000) note = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), placeholder = { Text("Bạn nói gì đi...") }, minLines = 2,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), placeholder = { Text("Bạn nói gì đi...") }, minLines = 2, colors = zfFieldColors(),
             )
             Text("Bài viết của $postAuthor", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ZfButton("Chia sẻ ngay", { onDone("Đã chia sẻ lên bảng feed") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp))

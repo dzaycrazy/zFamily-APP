@@ -12,6 +12,7 @@ import org.dzaycrazy.zfamily.next.domain.model.IceConfig
 import org.dzaycrazy.zfamily.next.domain.model.LoginResult
 import org.dzaycrazy.zfamily.next.domain.model.Msg
 import org.dzaycrazy.zfamily.next.domain.model.PendingMsg
+import org.dzaycrazy.zfamily.next.domain.model.Presence
 import org.dzaycrazy.zfamily.next.domain.model.FriendAction
 import org.dzaycrazy.zfamily.next.domain.model.FriendLists
 import org.dzaycrazy.zfamily.next.domain.model.Person
@@ -87,6 +88,10 @@ interface ChatRepository {
     fun hasMore(cid: String): Flow<Boolean>
     /** SSE đang nối (UI hiện "đang kết nối lại" khi false). */
     fun connected(): StateFlow<Boolean>
+    /** v1.0.0.92: mốc đã xem của từng người trong đoạn (từ lần tải gần nhất và SSE). */
+    fun seen(cid: String): Flow<Map<String, Long>>
+    /** Trạng thái hoạt động theo tên đăng nhập: online, busy, dnd, offline. */
+    fun presence(): StateFlow<Map<String, Presence>>
 
     /** Đoạn đang mở trên màn hình (null = không có): SSE nối lại thì đoạn này được tải lại. */
     fun setOpenChat(cid: String?)

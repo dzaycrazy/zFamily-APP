@@ -1,5 +1,6 @@
 package org.dzaycrazy.zfamily.next.ui.profile
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,7 +88,7 @@ fun ReportSheet(onDismiss: () -> Unit, onSend: () -> Unit) {
             OutlinedTextField(
                 value = note, onValueChange = { if (it.length <= 300) note = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), minLines = 2,
-                placeholder = { Text("Ghi chú thêm (không bắt buộc)") },
+                placeholder = { Text("Ghi chú thêm (không bắt buộc)") }, colors = zfFieldColors(),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ZfButton("Huỷ", onDismiss, filled = false, modifier = Modifier.weight(1f))
@@ -111,7 +112,7 @@ fun ShareProfileSheet(user: String, onDismiss: () -> Unit, onNotice: (String) ->
             Text("Chia sẻ hồ sơ", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = query, onValueChange = { if (it.length <= 40) query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, placeholder = { Text("Tìm bạn bè") },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, placeholder = { Text("Tìm bạn bè") }, colors = zfFieldColors(),
             )
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 if (Sample.people.isEmpty()) ZfEmpty("Chưa có bạn bè để gửi.")

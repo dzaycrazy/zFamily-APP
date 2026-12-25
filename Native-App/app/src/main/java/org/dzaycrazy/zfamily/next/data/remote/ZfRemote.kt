@@ -27,6 +27,7 @@ import org.dzaycrazy.zfamily.next.domain.model.Device
 import org.dzaycrazy.zfamily.next.domain.model.FriendAction
 import org.dzaycrazy.zfamily.next.domain.model.FriendLists
 import org.dzaycrazy.zfamily.next.domain.model.Person
+import org.dzaycrazy.zfamily.next.domain.model.Presence
 import org.dzaycrazy.zfamily.next.domain.model.Relation
 import org.dzaycrazy.zfamily.next.domain.model.Profile
 import org.dzaycrazy.zfamily.next.domain.model.UserProfile
@@ -44,9 +45,10 @@ data class DeviceInfo(val model: String, val os: String, val run: String)
 /** Kết quả đăng nhập; [tokens] có khi [result] là Ok. */
 class LoginOutcome(val result: LoginResult, val user: String? = null, val tokens: Tokens? = null)
 
-data class MessagesPage(val messages: List<Msg>, val hasMore: Boolean?)
-/** Danh sách đoạn chat + đường dẫn avatar (tên đăng nhập → url; rỗng = chưa có ảnh). */
-data class ConvList(val convs: List<Conv>, val avatars: Map<String, String>)
+/** [lastSeen]: mốc đã xem của từng người (server bỏ người đã tắt "đã xem"). */
+data class MessagesPage(val messages: List<Msg>, val hasMore: Boolean?, val lastSeen: Map<String, Long>)
+/** Danh sách đoạn chat, đường dẫn avatar (tên đăng nhập → url; rỗng = chưa có ảnh) và trạng thái hoạt động. */
+data class ConvList(val convs: List<Conv>, val avatars: Map<String, String>, val presence: Map<String, Presence>)
 data class SendOk(val messages: List<Msg>, val duplicate: Boolean)
 
 /** Mặt tiền trên [ZfApi]: đổi lỗi mạng thành [NetworkError], lỗi server thành [HttpError], thân JSON thành mô hình miền. */
@@ -194,18 +196,27 @@ class ZfRemote @Inject constructor(private val api: ZfApi) : UploadTransport {
 
     suspend fun me(): String = exec { api.me() }.okOrThrow().str("user") ?: throw HttpError(502, "Thiếu user")
 
+    /** Bảng tên → chuỗi, bỏ giá trị rỗng. */
+    private fun strings(o: JsonObject?): Map<String, String> {
+        val out = HashMap<String, String>()
+        o?.forEach { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }?.let { out[k] = it } }
+        return out
+    }
+
     suspend fun conversations(): ConvList {
         val j = exec { api.conversations() }.okOrThrow()
         val convs = j.arr("conversations").orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseConv) }
-        val av = HashMap<String, String>()
-        j.obj("avatars")?.forEach { (u, v) -> (v as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }?.let { av[u] = it } }
-        return ConvList(convs, av)
+        val seen = j.obj("presenceSeen")
+        val presence = strings(j.obj("presence")).mapValues { (user, status) -> Presence(status, seen?.lng(user) ?: 0) }
+        return ConvList(convs, strings(j.obj("avatars")), presence)
     }
 
     suspend fun messages(cid: String, limit: Int, before: Long?): MessagesPage {
         val j = exec { api.messages(cid, limit, before) }.okOrThrow()
         val list = j.arr("messages").orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseMsg) }
-        return MessagesPage(list, if (j["hasMore"] != null) j.bool("hasMore") else null)
+        val seen = HashMap<String, Long>()
+        j.obj("lastSeen")?.let { o -> o.keys.forEach { seen[it] = o.lng(it) } }
+        return MessagesPage(list, if (j["hasMore"] != null) j.bool("hasMore") else null, seen)
     }
 
     /**

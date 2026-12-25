@@ -15,6 +15,7 @@ import org.dzaycrazy.zfamily.next.data.remote.parseSignal
 import org.dzaycrazy.zfamily.next.domain.model.AttKind
 import org.dzaycrazy.zfamily.next.domain.model.Attachment
 import org.dzaycrazy.zfamily.next.domain.model.CallKind
+import org.dzaycrazy.zfamily.next.domain.model.MsgExtra
 import org.dzaycrazy.zfamily.next.domain.model.label
 import org.dzaycrazy.zfamily.next.domain.model.CallSignal
 import org.dzaycrazy.zfamily.next.domain.model.Relation
@@ -31,7 +32,7 @@ class MappersTest {
     fun conversationFromServerShape() {
         val c = parseConv(obj("""{"id":"dm:a:b","type":"dm","name":"bob","lastMessage":{"text":"","hasImage":true},"lastActivity":123,"unreadCount":2,"pinnedAt":0}"""))!!
         assertEquals("dm:a:b", c.id)
-        assertEquals("Ảnh", c.lastText)
+        assertEquals("Hình ảnh", c.lastText)
         assertEquals(2, c.unread)
         assertTrue(!c.pinned && !c.readOnly && c.callable)
         assertTrue(parseConv(obj("""{"type":"official","id":"zf:a"}"""))!!.readOnly)
@@ -72,6 +73,59 @@ class MappersTest {
         assertEquals(listOf("a", "b"), parseConv(obj("""{"id":"x","members":["a","b"]}"""))!!.members)
         assertEquals(listOf("a", "b"), parseConv(obj("""{"id":"x","members":[{"user":"a"},{"user":"b"},{}]}"""))!!.members)
         assertTrue(parseConv(obj("""{"id":"x"}"""))!!.members.isEmpty())
+    }
+
+    @Test
+    fun groupPhotoComesFromServer() {
+        val url = "/api/chat/conv-image/g1/avatar?v=2"
+        assertEquals(url, parseConv(obj("""{"id":"g1","type":"group","avatarUrl":"$url"}"""))!!.avatarUrl)
+        assertEquals("", parseConv(obj("""{"id":"g2","type":"group","avatarUrl":null}"""))!!.avatarUrl)
+    }
+
+    @Test
+    fun specialMessagesKeepTheirKind() {
+        assertEquals(
+            MsgExtra.CallLog(true, "missed"),
+            parseMsg(obj("""{"id":"c","call":{"type":"video","status":"missed","duration":0}}"""))!!.extra,
+        )
+        assertEquals(
+            MsgExtra.SystemEvent("add", targets = listOf("lan", "khoa")),
+            parseMsg(obj("""{"id":"s","system":{"kind":"add","targets":["lan","khoa"]}}"""))!!.extra,
+        )
+        assertEquals(
+            MsgExtra.SystemEvent("nickname", name = "Bé", targets = listOf("lan")),
+            parseMsg(obj("""{"id":"n","system":{"kind":"nickname","target":"lan","nickname":"Bé"}}"""))!!.extra,
+        )
+        assertEquals(MsgExtra.Sticker("my", "s1"), parseMsg(obj("""{"id":"k","sticker":{"pack":"my","id":"s1"}}"""))!!.extra)
+        assertEquals(MsgExtra.Contact("lan"), parseMsg(obj("""{"id":"d","contact":{"user":"lan"}}"""))!!.extra)
+        assertEquals(MsgExtra.Location(1.5, 2.0, live = false), parseMsg(obj("""{"id":"l","location":{"kind":"pin","lat":1.5,"lon":2}}"""))!!.extra)
+        assertEquals(
+            MsgExtra.Location(1.0, 2.0, live = true, ended = true, expiresAt = 9),
+            parseMsg(obj("""{"id":"m","location":{"kind":"live","status":"ended","lat":1,"lon":2,"expiresAt":9}}"""))!!.extra,
+        )
+        assertEquals(
+            MsgExtra.Official(true, "Bản mới"),
+            parseMsg(obj("""{"id":"o","text":"thân bài","official":{"kind":"update","title":{"vi":"Bản mới","en":"New"}}}"""))!!.extra,
+        )
+        assertNull(parseMsg(obj("""{"id":"t","text":"chào","system":null}"""))!!.extra)
+        assertNull(parseMsg(obj("""{"id":"x","deleted":true,"sticker":{"pack":"a","id":"b"}}"""))!!.extra)
+    }
+
+    @Test
+    fun conversationPreviewShapes() {
+        fun conv(last: String, type: String = "dm") = parseConv(obj("""{"id":"c","type":"$type","lastMessage":$last}"""))!!
+        assertEquals("Tin nhắn đã bị gỡ", conv("""{"text":"","deleted":true,"from":"lan"}""").lastText)
+        assertEquals("3 đính kèm", conv("""{"attCount":3,"hasImage":true}""").lastText)
+        assertEquals("Tin nhắn thoại", conv("""{"hasVoice":true}""").lastText)
+        assertEquals(MsgExtra.Sticker("", ""), conv("""{"sticker":true,"from":"lan"}""").lastExtra)
+        assertEquals(MsgExtra.Location(0.0, 0.0, live = true), conv("""{"location":"live"}""").lastExtra)
+        assertNull(conv("""{"text":"a","location":null,"card":false,"call":null,"system":null}""").lastExtra)
+        assertEquals("lan", conv("""{"text":"a","from":"lan"}""").lastFrom)
+        assertEquals(
+            MsgExtra.Official(false, "Lời cảm ơn"),
+            conv("""{"text":"x","officialTitle":{"vi":"Lời cảm ơn"}}""", "official").lastExtra,
+        )
+        assertNull(parseConv(obj("""{"id":"c","lastMessage":null}"""))!!.lastExtra)
     }
 
     @Test

@@ -1,11 +1,10 @@
 package org.dzaycrazy.zfamily.next.ui.story
 
+import org.dzaycrazy.zfamily.next.ui.kit.zfFieldColors
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +84,6 @@ fun StoryComposeScreen(onBack: () -> Unit) {
                 Box(
                     Modifier.fillMaxWidth(0.58f).aspectRatio(9f / 16f).clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), RoundedCornerShape(14.dp))
                         .clickable { choose() },
                     Alignment.Center,
                 ) {
@@ -124,8 +122,8 @@ fun StoryComposeScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = caption, onValueChange = { if (it.length <= CAPTION_MAX) caption = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Thêm chú thích (không bắt buộc)") }, maxLines = 4,
-                supportingText = { if (caption.isNotEmpty()) Text("${caption.length}/$CAPTION_MAX") },
+                placeholder = { Text("Thêm chú thích") }, maxLines = 4,
+                supportingText = { if (caption.isNotEmpty()) Text("${caption.length}/$CAPTION_MAX") }, colors = zfFieldColors(),
             )
 
             ZfSection("Ai được xem")

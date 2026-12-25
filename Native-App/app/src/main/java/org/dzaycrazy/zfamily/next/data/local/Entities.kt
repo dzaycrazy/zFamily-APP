@@ -19,6 +19,10 @@ data class ConvEntity(
     val pinned: Boolean,
     /** Tên thành viên, cách nhau bằng '\u001F'. */
     val members: String = "",
+    val lastFrom: String = "",
+    /** Xem [encodeExtra]. */
+    val lastExtra: String? = null,
+    val avatarUrl: String = "",
 )
 
 @Entity(tableName = "msg", indices = [Index(value = ["conversationId", "time"])])
@@ -33,6 +37,8 @@ data class MsgEntity(
     /** Nhãn cũ (v1), giữ cột cho khỏi phải dựng lại bảng; nguồn thật là [atts]. */
     val attachment: String?,
     val atts: String? = null,
+    /** Xem [encodeExtra]. */
+    val extra: String? = null,
 )
 
 /** Hàng đợi gửi bền: sống qua việc tắt app / mất mạng. `clientId` cũng là khoá chống trùng phía server. */
@@ -58,8 +64,11 @@ data class ChatMetaEntity(
     val hasMore: Boolean,
 )
 
-fun ConvEntity.toDomain() = Conv(id, kind, name, lastText, lastActivity, unread, pinned, if (members.isEmpty()) emptyList() else members.split('\u001F'))
-fun Conv.toEntity() = ConvEntity(id, kind, name, lastText, lastActivity, unread, pinned, members.joinToString("\u001F"))
-fun MsgEntity.toDomain() = Msg(id, conversationId, from, text, time, deleted, decodeAtts(atts))
-fun Msg.toEntity() = MsgEntity(id, conversationId, from, text, time, deleted, attachment, encodeAtts(atts))
+fun ConvEntity.toDomain() = Conv(
+    id, kind, name, lastText, lastActivity, unread, pinned, if (members.isEmpty()) emptyList() else members.split('\u001F'),
+    lastFrom, decodeExtra(lastExtra), avatarUrl,
+)
+fun Conv.toEntity() = ConvEntity(id, kind, name, lastText, lastActivity, unread, pinned, members.joinToString("\u001F"), lastFrom, encodeExtra(lastExtra), avatarUrl)
+fun MsgEntity.toDomain() = Msg(id, conversationId, from, text, time, deleted, decodeAtts(atts), decodeExtra(extra))
+fun Msg.toEntity() = MsgEntity(id, conversationId, from, text, time, deleted, attachment, encodeAtts(atts), encodeExtra(extra))
 fun OutboxEntity.toDomain() = PendingMsg(clientId, conversationId, text, createdAt, failed, error, decodeMedia(media))

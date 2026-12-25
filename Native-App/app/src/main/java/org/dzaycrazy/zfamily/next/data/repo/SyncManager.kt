@@ -15,6 +15,7 @@ import okhttp3.OkHttpClient
 import org.dzaycrazy.zfamily.next.data.prefs.SessionStore
 import org.dzaycrazy.zfamily.next.data.remote.EventStream
 import org.dzaycrazy.zfamily.next.data.remote.StreamItem
+import org.dzaycrazy.zfamily.next.data.remote.lng
 import org.dzaycrazy.zfamily.next.data.remote.obj
 import org.dzaycrazy.zfamily.next.data.remote.parseIncoming
 import org.dzaycrazy.zfamily.next.data.remote.parseMsg
@@ -25,6 +26,7 @@ import org.dzaycrazy.zfamily.next.di.ServerUrl
 import org.dzaycrazy.zfamily.next.di.StreamClient
 import org.dzaycrazy.zfamily.next.domain.model.CallEvent
 import org.dzaycrazy.zfamily.next.domain.model.Msg
+import org.dzaycrazy.zfamily.next.domain.model.Presence
 import org.dzaycrazy.zfamily.next.domain.model.SessionState
 import org.dzaycrazy.zfamily.next.domain.repo.Notifier
 import org.dzaycrazy.zfamily.next.notify.AppVisibility
@@ -109,7 +111,17 @@ class SyncManager @Inject constructor(
                 convRefresh.tryEmit(Unit)
             }
             "message_hidden" -> o.str("id")?.let { chat.hideMessage(it) }
-            "seen" -> convRefresh.tryEmit(Unit)
+            "seen" -> {
+                val cid = o.str("conversationId")
+                val user = o.str("user")
+                if (cid != null && user != null) chat.applySeen(cid, user, o.lng("time"))
+                convRefresh.tryEmit(Unit)
+            }
+            "presence" -> {
+                val user = o.str("user")
+                val status = o.str("status")
+                if (user != null && status != null) chat.applyPresence(user, Presence(status, o.lng("seen")))
+            }
             "conversation_new", "conversation_update" -> convRefresh.tryEmit(Unit)
             "conversation_removed" -> o.str("conversationId")?.let { chat.removeConversation(it) }
             "call_incoming" -> parseIncoming(o)?.takeIf { it.from != me }?.let { calls.dispatch(CallEvent.Incoming(it)) }
